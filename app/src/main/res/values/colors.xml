@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  VYRA MOTION colour palette (from the branding reference image).
+  Change a colour here and it changes everywhere in the app.
+-->
+<resources>
+    <color name="vyra_white">#FFFFFFFF</color>
+
+    <!-- Backgrounds: deep black and dark purple -->
+    <color name="vyra_black">#FF05030A</color>
+    <color name="vyra_bg">#FF0A0714</color>
+    <color name="vyra_bg_top">#FF170C33</color>
+    <color name="vyra_surface">#FF120E21</color>
+    <color name="vyra_surface_2">#FF1B1533</color>
+    <color name="vyra_stroke">#FF2D2250</color>
+
+    <!-- Accents: neon violet and electric blue -->
+    <color name="vyra_violet">#FF8B5CF6</color>
+    <color name="vyra_violet_deep">#FF7C3AED</color>
+    <color name="vyra_neon">#FFA855F7</color>
+    <color name="vyra_blue">#FF3B82F6</color>
+    <color name="vyra_cyan">#FF38BDF8</color>
+
+    <!-- Text -->
+    <color name="vyra_text">#FFF4F1FF</color>
+    <color name="vyra_text_dim">#FFA79FC4</color>
+    <color name="vyra_text_faint">#FF6E6690</color>
+
+    <!-- Status -->
+    <color name="vyra_ok">#FF34D399</color>
+    <color name="vyra_warn">#FFFBBF24</color>
+    <color name="vyra_error">#FFF87171</color>
+
+    <color name="vyra_scrim">#99000000</color>
+</resources>

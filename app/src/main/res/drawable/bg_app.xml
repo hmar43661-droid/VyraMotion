@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App background: dark purple at the top fading to deep black. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="@color/vyra_bg"
+        android:endColor="@color/vyra_black"
+        android:startColor="@color/vyra_bg_top"
+        android:type="linear" />
+</shape>

@@ -1,0 +1,186 @@
+# VYRA MOTION – Architecture (Phase 1)
+
+This document explains how the app is put together, how Kotlin and C++ talk to each other, how a
+frame gets onto the screen, and how the next phases plug in without rewriting what exists.
+
+## 1. Requirements in one paragraph
+
+A professional Android video editor / motion-graphics app with a **native C++ engine** (NDK, JNI,
+OpenGL ES 3+; Vulkan later only where it pays off), a Kotlin Android shell, a Gradle build, and a
+GitHub Actions workflow that produces a downloadable APK. 13 screens are specified; they are built
+phase by phase, each only when the engine can really back it.
+
+## 2. Big picture
+
+```
+┌────────────────────────── Android process ───────────────────────────┐
+│                                                                      │
+│  UI thread (Kotlin)                      Render thread (C++)         │
+│  ┌──────────────────────┐   commands    ┌─────────────────────────┐  │
+│  │ Activities + Views   │ ────────────▶ │ Engine                  │  │
+│  │ HomeActivity         │  play/pause/  │  ├ FrameClock           │  │
+│  │ NewProjectActivity   │  seek/step/   │  ├ EglContext (GLES 3)  │  │
+│  │ EditorActivity       │  loop/surface │  ├ Compositor ─ Layers  │  │
+│  │ SettingsActivity     │               │  └ Presenter            │  │
+│  │ TimelineView, ...    │ ◀──────────── │                         │  │
+│  └──────────┬───────────┘  state array  └───────────┬─────────────┘  │
+│             │ NativeEngine (Kotlin)                 │ draws into      │
+│             │  ⇅ JNI (jni_bridge.cpp)               ▼                 │
+│             └──────────────────────────────▶ Android Surface          │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+Rules that follow from this picture:
+
+1. **All OpenGL work happens on the render thread.** The UI thread never touches GL.
+2. **The UI thread never waits for rendering.** Commands are tiny and return immediately. The one
+   exception is `clearSurface()`, which waits (max 2 s) until the render thread has released the
+   Android Surface, because Android requires that before a Surface is destroyed.
+3. **The engine is the single source of truth** for the playhead. The UI asks it for its state once
+   per screen refresh and shows it; it never keeps its own copy of "current frame" (except while a
+   finger is dragging the timeline).
+4. **Preview and (later) export share one code path:** the Compositor renders to an off-screen
+   target at composition size; the Presenter only copies that to the screen. The Phase 6 exporter
+   will read the same target, so what you see is what you export.
+
+## 3. Dependencies
+
+| Layer | Version | Why |
+|---|---|---|
+| Android Gradle Plugin | 8.5.2 | builds the app |
+| Gradle | 8.7 (wrapper) | build tool |
+| Kotlin | 1.9.24 | app code |
+| Java | 17 | required by AGP 8.x |
+| compileSdk / targetSdk / minSdk | 34 / 34 / 26 | minSdk 26 for adaptive icons and a sane GLES 3 baseline |
+| NDK | 26.1.10909125 (pinned) | C++17 toolchain, same on every machine |
+| CMake | 3.22.1 (pinned) | native build |
+| ABI | arm64-v8a | all current phones; add others in `app/build.gradle.kts` if needed |
+| AndroidX core-ktx 1.13.1, appcompat 1.7.0, recyclerview 1.3.2 | | basics |
+| Material Components 1.12.0 | | dark theme base, switches |
+| System libs (NDK) | android, log, EGL, GLESv3 | window, logging, OpenGL ES 3.x |
+
+No third-party C++ libraries yet. Phase 2 adds only Android system APIs (MediaCodec/MediaExtractor
+through the NDK `AMedia*` API); Phase 5 audio will use Android's AAudio/Oboe-style low-latency path.
+
+## 4. How Kotlin and C++ communicate
+
+### 4.1 The bridge
+
+`app/src/main/cpp/jni/jni_bridge.cpp` is the **only** C++ file that includes `<jni.h>`. Everything
+else in the engine is plain C++ and can be unit-tested on a normal computer.
+
+* Kotlin side: `NativeEngine` (one instance per open project) and `NativeInfo` (process-wide
+  queries). They declare `external fun`s and call `System.loadLibrary("vyra_engine")`.
+* C++ side: functions named `Java_com_vyra_motion_engine_<Class>_<method>`. The name is how the
+  JVM finds them; **renaming either side without the other = crash at first call**
+  (`UnsatisfiedLinkError`). `tools/check_jni.py` compares both lists and runs in CI.
+
+### 4.2 Ownership: the handle
+
+`nativeCreate()` allocates a C++ `Engine` and returns its address as a Kotlin `Long`. Every other
+call passes that `Long` back. `NativeEngine.destroy()` is idempotent and zeroes its handle first,
+so a second call or a call after destroy does nothing (this is tested).
+
+### 4.3 Commands (Kotlin → C++)
+
+`setSurface`, `clearSurface`, `setComposition(w, h, fpsNum, fpsDen, durationFrames)`,
+`setLooping`, `play`, `pause`, `seek`, `step`, `redraw`.
+Each takes the engine mutex briefly, changes state, and wakes the render thread.
+
+### 4.4 State (C++ → Kotlin)
+
+No callbacks into Kotlin: the UI **polls** once per screen refresh (`Choreographer`) with
+`readState()`, which fills a reusable `LongArray(5)` (no allocation per frame):
+
+| index | meaning |
+|---|---|
+| 0 | current frame |
+| 1 | playing (0/1) |
+| 2 | duration in frames |
+| 3 | measured presentation rate × 100 |
+| 4 | failed (0/1): OpenGL could not start |
+
+Polling avoids calling the JVM from the render thread (attach/detach, exceptions, lifetime bugs)
+and costs one tiny JNI call per refresh.
+
+### 4.5 The Surface
+
+`EditorActivity` has a `SurfaceView`. In `surfaceCreated` the Kotlin `Surface` object is passed to
+C++, which turns it into an `ANativeWindow` (`ANativeWindow_fromSurface`) and hands it to the render
+thread. In `surfaceDestroyed` the engine drops it and waits for the render thread to confirm.
+The engine's GL context survives: a 1×1 off-screen pbuffer keeps it alive while there is no window
+(app in background), so no GPU objects have to be rebuilt.
+
+## 5. The rendering engine
+
+Per frame, on the render thread:
+
+1. `FrameClock.update(now)` → frame number. It is pure logic: position is computed from a reference
+   point (`baseFrame` at `baseNs`), never by adding increments, so it cannot drift. Frame rate is a
+   fraction (30/1, 30000/1001…), so 29.97 is exact. Looping and end-of-clip stop are handled here.
+2. `Compositor.render(frame)` draws every `Layer`, bottom to top, into an off-screen render target
+   the size of the composition (preview is capped at 1920 px on the long side so a 4K project
+   previews smoothly; export will use full size).
+3. `Presenter.present(target, surfaceW, surfaceH)` draws that target onto the screen surface with
+   letterboxing, so 16:9, 9:16, 1:1 and 4:5 are never stretched.
+4. `eglSwapBuffers`, with swap interval 1 (wait for the display refresh).
+
+While paused the thread sleeps and wakes only on a command; while playing it sleeps exactly until the
+next frame is due. A render-rate meter feeds the "30.0 fps" overlay.
+
+**Layers.** `Layer` is the extension point (`init`, `render`, `release`). Phase 1 ships three
+`ShaderLayer`s: an animated gradient, a translucent pulsing disc and a tick strip with a sweeping
+playhead. They are *diagnostics*, labelled as such in the timeline ("Diagnostic scene"); they prove
+JNI → thread → GPU → screen, alpha blending and the clock on the real phone. `ShaderLayer` takes a
+`vec4 shade(vec2 uv)` function body and wraps it with uniforms (`uTime`, `uProgress`,
+`uResolution`, `uOpacity`) and premultiplied-alpha output; it is also the model for effect passes.
+
+## 6. UI architecture
+
+* View-based UI (XML + Kotlin), Material 3 dark base theme, brand colours in `colors.xml`.
+* Screens are `AppCompatActivity`s; the editor is portrait-locked.
+* Custom views: `TimelineView` (ruler, composition bar, draggable playhead) and `ChipRow`
+  (single-choice chips used by New Project).
+* Buttons are styled `TextView`s with drawable backgrounds, because Material re-tints `Button`.
+* `DeviceInfo` probes the GPU (a throw-away GL context on a background thread) and the MediaCodec
+  encoders once, caches the result, and feeds Home, New Project and Settings with **real** data.
+* `ProjectSpec` is the project description passed from New Project to the Editor via Intent extras.
+
+## 7. Implementation plan
+
+| Phase | Engine work | UI work | Done when |
+|---|---|---|---|
+| **1 Foundation** (this) | Clock, EGL, shaders, compositor, presenter, render thread, JNI, device probe | Home, New Project, Editor shell, Settings, branding | APK builds in CI, preview plays on a phone |
+| 2 Video editing | Media import, hardware decode (MediaCodec → GL texture), `VideoLayer`/`ImageLayer`, layer stack with time ranges, project (de)serialisation | Media picker, multi-track timeline (trim, split, move, zoom), Project Management, undo/redo | A real clip can be imported, trimmed, played in sync |
+| 3 Animation | Property model with keyframes + easing, evaluator at frame time | Properties panel, Keyframe Editor, Graph Editor | A property animates between keyframes with an editable curve |
+| 4 Effects | Effect passes (ping-pong render targets), blur, glow, shake, colour correction, LUT | Effects panel, Color Grading | Effects stack renders identically in preview and export |
+| 5 Advanced | Masks (path → alpha), text rendering, audio mix, transitions | Masking, text, audio UI | Mask / text / audio demonstrably work |
+| 6 Finalization | MediaCodec encoder reading the Compositor target, muxer, progress, cancel | Export screen, settings, optimisation | Export only offers what `DeviceInfo.checkExport` says the phone supports |
+
+Principles: one phase at a time; the APK stays buildable after every change; a screen is added only
+when real behaviour exists behind every control on it; nothing is described as working until it
+has been implemented **and** tested.
+
+## 8. Testing strategy
+
+| Level | What | Where it runs |
+|---|---|---|
+| Unit | `FrameClock` | CI (`native-tests`) and locally |
+| Static consistency | Kotlin ↔ C++ JNI signatures; resource references | CI (`tools/*.py`) |
+| Build | Gradle + NDK + CMake produce the APK | CI (`build-apk`) |
+| Device | Preview, touch, GPU behaviour | Your phone (manual; see README) |
+
+During development in an environment without the Android SDK, extra host-side checks were run
+(real shaders on a software GL driver, the engine thread under ThreadSanitizer, the Kotlin classes
+driving the real C++ library through JNI). Those harnesses are not part of the repository; the
+README lists what they did and did not prove.
+
+## 9. Known limits and risks (Phase 1)
+
+* Preview content is a diagnostic scene, not user media.
+* Not implemented yet: import, project saving, undo/redo, export, audio.
+* EGL config: one config for both window and pbuffer is requested; if a GPU does not offer it, the
+  editor shows an error instead of a picture. A fallback (window-only config + surfaceless context)
+  can be added if a real device needs it.
+* Export capability is only *estimated* from MediaCodec / GL limits on New Project (as a warning);
+  real export validation arrives in Phase 6.

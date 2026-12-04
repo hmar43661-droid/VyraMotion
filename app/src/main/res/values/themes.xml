@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- The whole app is dark. Material 3 dark is the base; VYRA colours are applied on top. -->
+    <style name="Theme.Vyra" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/vyra_violet</item>
+        <item name="colorOnPrimary">@color/vyra_white</item>
+        <item name="colorSecondary">@color/vyra_blue</item>
+        <item name="colorOnSecondary">@color/vyra_white</item>
+        <item name="colorSurface">@color/vyra_surface</item>
+        <item name="colorOnSurface">@color/vyra_text</item>
+        <item name="colorOutline">@color/vyra_stroke</item>
+        <item name="android:colorBackground">@color/vyra_bg</item>
+        <item name="android:windowBackground">@drawable/bg_app</item>
+        <item name="android:statusBarColor">@color/vyra_bg_top</item>
+        <item name="android:navigationBarColor">@color/vyra_black</item>
+        <item name="android:textColorPrimary">@color/vyra_text</item>
+        <item name="android:textColorSecondary">@color/vyra_text_dim</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Vyra</item>
+    </style>
+
+    <!-- Smooth fade + slide between screens. -->
+    <style name="Animation.Vyra" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/vyra_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/vyra_exit_back</item>
+        <item name="android:activityCloseEnterAnimation">@anim/vyra_enter_back</item>
+        <item name="android:activityCloseExitAnimation">@anim/vyra_exit</item>
+    </style>
+
+    <!-- ===== Text styles ===== -->
+    <style name="Text.Vyra.Title">
+        <item name="android:textColor">@color/vyra_text</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="Text.Vyra.Body">
+        <item name="android:textColor">@color/vyra_text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+
+    <style name="Text.Vyra.Caption">
+        <item name="android:textColor">@color/vyra_text_dim</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+
+    <style name="Text.Vyra.SectionLabel">
+        <item name="android:textColor">@color/vyra_text_dim</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.14</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <!-- ===== Buttons (TextViews, so Material does not re-tint the gradient backgrounds) ===== -->
+    <style name="Widget.Vyra.Button.Primary">
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:textColor">@color/vyra_white</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.03</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.Vyra.Button.Secondary">
+        <item name="android:background">@drawable/bg_button_secondary</item>
+        <item name="android:textColor">@color/vyra_text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- A dark rounded panel. -->
+    <style name="Widget.Vyra.Card">
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">18dp</item>
+    </style>
+
+    <!-- Round icon button with a ripple. Use it with layout_width/height of 44dp (the touch target). -->
+    <style name="Widget.Vyra.IconButton">
+        <item name="android:padding">10dp</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/vyra_text</item>
+    </style>
+
+</resources>

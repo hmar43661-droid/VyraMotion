@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VYRA "V" mark: a white-violet left blade and a violet-to-blue right blade. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <path android:pathData="M8,14 L34,14 L49,46 L49,90 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="49"
+                android:endY="92"
+                android:startX="10"
+                android:startY="12"
+                android:type="linear">
+                <item
+                    android:color="#FFFFFFFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFD8CCFF"
+                    android:offset="0.5" />
+                <item
+                    android:color="#FF7C3AED"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path android:pathData="M92,14 L66,14 L51,46 L51,90 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="51"
+                android:endY="92"
+                android:startX="90"
+                android:startY="12"
+                android:type="linear">
+                <item
+                    android:color="#FFC7B8FF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF8B5CF6"
+                    android:offset="0.45" />
+                <item
+                    android:color="#FF3B82F6"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- soft highlight along the outer edge of the left blade -->
+    <path
+        android:fillAlpha="0.45"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8,14 L17,14 L49,82 L49,90 Z" />
+</vector>

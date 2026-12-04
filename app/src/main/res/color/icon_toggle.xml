@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tint of toggle icons such as Loop: violet when on, dim when off. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="@color/vyra_violet" />
+    <item android:color="@color/vyra_text_dim" />
+</selector>

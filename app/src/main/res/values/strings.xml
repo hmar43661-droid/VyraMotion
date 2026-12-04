@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ===== Brand ===== -->
+    <string name="app_name">VYRA MOTION</string>
+    <string name="wordmark_vyra">VYRA</string>
+    <string name="wordmark_motion">MOTION</string>
+    <string name="tagline">EDIT · ANIMATE · CREATE</string>
+    <string name="home_subtitle">A professional motion graphics &amp; video editor in your hand</string>
+
+    <!-- ===== Home ===== -->
+    <string name="btn_new_project">New Project</string>
+    <string name="btn_settings">Settings</string>
+    <string name="status_title">Engine status</string>
+    <string name="status_checking">Checking this device…</string>
+    <string name="status_badge_ready">READY</string>
+    <string name="status_badge_problem">PROBLEM</string>
+    <string name="status_line_engine">Native engine: %1$s</string>
+    <string name="status_line_gpu">GPU: %1$s</string>
+    <string name="status_line_gl">OpenGL ES: %1$s</string>
+    <string name="status_line_texture">Max texture size: %1$d px</string>
+    <string name="status_native_failed">The native engine could not be loaded: %1$s</string>
+    <string name="status_gl_failed">OpenGL ES 3 is not available on this device, so the preview cannot run.</string>
+    <string name="roadmap_title">Build progress</string>
+    <string name="roadmap_p1">● Phase 1 · Foundation: native engine, GPU preview, playback clock, app shell (this build)</string>
+    <string name="roadmap_p2">○ Phase 2 · Video editing: import, playback, timeline, layers, saving projects</string>
+    <string name="roadmap_p3">○ Phase 3 · Animation: keyframes, interpolation, graph editor</string>
+    <string name="roadmap_p4">○ Phase 4 · Effects: GPU effects engine, effect stacking, colour grading</string>
+    <string name="roadmap_p5">○ Phase 5 · Advanced tools: masking, text, audio, transitions</string>
+    <string name="roadmap_p6">○ Phase 6 · Finalization: export, optimization, full testing</string>
+
+    <!-- ===== New project ===== -->
+    <string name="new_project_title">New Project</string>
+    <string name="field_name">Project name</string>
+    <string name="hint_name">Untitled Project</string>
+    <string name="default_project_name">Untitled Project</string>
+    <string name="field_resolution">Resolution</string>
+    <string name="field_aspect">Aspect ratio</string>
+    <string name="field_fps">Frame rate</string>
+    <string name="field_duration">Duration</string>
+    <string name="chip_fps">%1$d fps</string>
+    <string name="chip_seconds">%1$d s</string>
+    <string name="summary_format">%1$d × %2$d · %3$d fps · %4$d s · %5$d frames</string>
+    <string name="export_checking">Checking what this device can export…</string>
+    <string name="export_ok">This device has a video encoder that can export this format.</string>
+    <string name="export_no_encoder">This device has no video encoder that supports this size and frame rate. You can still create the project, but choose a lower resolution or frame rate to be safe.</string>
+    <string name="export_texture">This device GPU supports textures up to %1$d px, which is smaller than this project needs. Choose a lower resolution.</string>
+    <string name="btn_create_project">Create project</string>
+
+    <!-- ===== Editor ===== -->
+    <string name="editor_meta">%1$d × %2$d · %3$d fps</string>
+    <string name="editor_scene_note">Phase 1 diagnostic scene · video, image and text layers arrive in Phase 2</string>
+    <string name="editor_error_native">The native engine could not be loaded, so the editor cannot start.\n\n%1$s</string>
+    <string name="editor_error_gl">OpenGL ES 3 could not be started on this device. The preview cannot run.</string>
+    <string name="editor_stats_playing">%1$s fps</string>
+    <string name="editor_stats_paused">paused</string>
+    <string name="timeline_track_label">Diagnostic scene</string>
+    <string name="cd_close">Close editor</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_play">Play or pause</string>
+    <string name="cd_loop">Loop playback</string>
+    <string name="cd_step_back">Previous frame</string>
+    <string name="cd_step_forward">Next frame</string>
+    <string name="cd_timeline">Timeline. Drag to move the playhead.</string>
+
+    <!-- ===== Settings ===== -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_editor">Editor</string>
+    <string name="settings_stats">Performance overlay</string>
+    <string name="settings_stats_desc">Show the measured preview frame rate on top of the picture.</string>
+    <string name="settings_loop">Loop playback</string>
+    <string name="settings_loop_desc">Start again from the beginning when playback reaches the end.</string>
+    <string name="settings_section_device">This device</string>
+    <string name="settings_copy_report">Copy device report</string>
+    <string name="settings_copied">Device report copied</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_about">VYRA MOTION %1$s\n%2$s</string>
+
+</resources>

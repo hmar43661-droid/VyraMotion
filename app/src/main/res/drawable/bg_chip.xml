@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Option chip: normal, selected (violet outline + gradient) and disabled. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF0F0B1C" />
+            <stroke
+                android:width="1dp"
+                android:color="#FF221A3D" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+    <item android:state_selected="true">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="#FF1E3A8A"
+                android:startColor="#FF4C1D95"
+                android:type="linear" />
+            <stroke
+                android:width="1.5dp"
+                android:color="@color/vyra_violet" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/vyra_surface_2" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/vyra_stroke" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</selector>
