@@ -1,3 +1,4 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
@@ -26,6 +27,12 @@
         <item name="android:activityCloseEnterAnimation">@anim/vyra_enter_back</item>
         <item name="android:activityCloseExitAnimation">@anim/vyra_exit</item>
     </style>
+
+    <!-- Empty base styles. A style called "Text.Vyra.Title" automatically has the parent "Text.Vyra",
+         and the Android build fails if that parent does not exist. -->
+    <style name="Text.Vyra" parent="" />
+    <style name="Widget.Vyra" parent="" />
+    <style name="Widget.Vyra.Button" parent="Widget.Vyra" />
 
     <!-- ===== Text styles ===== -->
     <style name="Text.Vyra.Title">
