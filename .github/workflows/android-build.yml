@@ -37,12 +37,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Installs the Android SDK command-line tools and accepts the licences.
-      - uses: android-actions/setup-android@v3
-
+      # The GitHub Linux machine already contains the Android SDK (ANDROID_HOME), so it is used
+      # directly: accept the licences, then install the exact versions this project is pinned to.
       - name: Install SDK, NDK and CMake versions used by the project
         run: |
-          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
 
       - uses: gradle/actions/setup-gradle@v4
 
