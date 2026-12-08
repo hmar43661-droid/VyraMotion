@@ -22,8 +22,8 @@
     <string name="status_native_failed">The native engine could not be loaded: %1$s</string>
     <string name="status_gl_failed">OpenGL ES 3 is not available on this device, so the preview cannot run.</string>
     <string name="roadmap_title">Build progress</string>
-    <string name="roadmap_p1">● Phase 1 · Foundation: native engine, GPU preview, playback clock, app shell (this build)</string>
-    <string name="roadmap_p2">○ Phase 2 · Video editing: import, playback, timeline, layers, saving projects</string>
+    <string name="roadmap_p1">✓ Phase 1 · Foundation: native engine, GPU preview, playback clock, app shell</string>
+    <string name="roadmap_p2">● Phase 2 · Editing (this build: photo import, layers, move/scale/rotate/opacity, split, duplicate, delete, trim, undo/redo). Next: video import and saving projects</string>
     <string name="roadmap_p3">○ Phase 3 · Animation: keyframes, interpolation, graph editor</string>
     <string name="roadmap_p4">○ Phase 4 · Effects: GPU effects engine, effect stacking, colour grading</string>
     <string name="roadmap_p5">○ Phase 5 · Advanced tools: masking, text, audio, transitions</string>
@@ -49,19 +49,40 @@
 
     <!-- ===== Editor ===== -->
     <string name="editor_meta">%1$d × %2$d · %3$d fps</string>
-    <string name="editor_scene_note">Phase 1 diagnostic scene · video, image and text layers arrive in Phase 2</string>
+    <string name="editor_scene_note">Empty timeline · tap Add to import photos</string>
+    <string name="editor_importing">Importing %1$d…</string>
+    <string name="editor_import_failed">%1$d file(s) could not be opened</string>
+    <string name="editor_layers_full">All %1$d layers are in use at this position</string>
+    <string name="editor_gpu_refused">The GPU could not take %1$d picture(s)</string>
+    <string name="editor_timeline_error">The timeline was rejected by the engine: %1$s</string>
+    <string name="editor_split_hint">Move the playhead inside the selected clip to split it</string>
+    <string name="editor_move_blocked">That spot is taken by another clip on this layer</string>
+    <string name="editor_select_first">Select a clip first</string>
+    <string name="tool_add">Add</string>
+    <string name="tool_split">Split</string>
+    <string name="tool_duplicate">Duplicate</string>
+    <string name="tool_delete">Delete</string>
+    <string name="tool_undo">Undo</string>
+    <string name="tool_redo">Redo</string>
+    <string name="prop_opacity">Opacity</string>
+    <string name="prop_pos_x">X</string>
+    <string name="prop_pos_y">Y</string>
+    <string name="prop_scale">Scale</string>
+    <string name="prop_rotation">Rotate</string>
+    <string name="prop_reset">Reset</string>
+    <string name="timeline_empty_hint">Tap Add to import photos</string>
     <string name="editor_error_native">The native engine could not be loaded, so the editor cannot start.\n\n%1$s</string>
     <string name="editor_error_gl">OpenGL ES 3 could not be started on this device. The preview cannot run.</string>
     <string name="editor_stats_playing">%1$s fps</string>
     <string name="editor_stats_paused">paused</string>
-    <string name="timeline_track_label">Diagnostic scene</string>
     <string name="cd_close">Close editor</string>
     <string name="cd_back">Back</string>
     <string name="cd_play">Play or pause</string>
     <string name="cd_loop">Loop playback</string>
     <string name="cd_step_back">Previous frame</string>
     <string name="cd_step_forward">Next frame</string>
-    <string name="cd_timeline">Timeline. Drag to move the playhead.</string>
+    <string name="cd_timeline">Timeline. Tap a clip to select it, drag it to move it, drag its edges to trim it.</string>
+    <string name="cd_prop_slider">Value of the selected property</string>
 
     <!-- ===== Settings ===== -->
     <string name="settings_title">Settings</string>

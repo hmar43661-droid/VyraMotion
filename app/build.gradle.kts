@@ -14,8 +14,8 @@ android {
         applicationId = "com.vyra.motion"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-phase1"
+        versionCode = 2
+        versionName = "0.2.0-phase2a"
 
         ndk {
             // 64-bit ARM covers all current mid-range phones. Add "armeabi-v7a" (32-bit)
@@ -62,4 +62,12 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+
+    // Plain-JVM tests of the editing model (app/src/test).
+    testImplementation("junit:junit:4.13.2")
+}
+
+// The APK is only built when the unit tests pass, so a broken editing rule can never reach the phone.
+afterEvaluate {
+    tasks.named("assembleDebug") { dependsOn("testDebugUnitTest") }
 }

@@ -3,8 +3,8 @@
 Professional video editing and motion graphics for Android. The picture is produced by a native
 **C++ engine (OpenGL ES 3)**; Kotlin only provides the Android screens around it.
 
-**Current state: Phase 1 – Foundation.** Read [What works today](#what-works-today) before you
-judge the app: Phase 1 is the engine and the app skeleton, not yet a video editor.
+**Current state: Phase 2A – photo editing.** The full list of what works, what is planned, and the
+requested effect catalogue with honest status is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
@@ -16,23 +16,26 @@ judge the app: Phase 1 is the engine and the app skeleton, not yet a video edito
 | Preview | Draws a built-in **diagnostic scene** (animated gradient, pulsing disc, sweeping playhead line) so you can see the whole chain working on your phone |
 | Home | Branding, *New Project*, *Settings*, a live status card with the GPU and video encoders found on the phone, and a roadmap card (information only) |
 | New Project | Name, resolution (720p / 1080p / 1440p / 4K), aspect (16:9, 9:16, 1:1, 4:5), frame rate (24 / 30 / 60), length. It **warns** if this phone's encoder or GPU probably cannot export the chosen format later |
-| Editor | Live preview, timecode, play / pause, ±1 frame, loop toggle, draggable timeline playhead, frame-rate overlay |
+| Editor | Live preview, timecode, play / pause, ±1 frame, loop toggle, frame-rate overlay |
+| Photo import | Several photos at once from the gallery, EXIF rotation applied, stored on the GPU (max 2048 px) |
+| Timeline | Up to 6 layers, select / move / trim, split at the playhead, duplicate, delete, undo / redo, pinch zoom, snapping |
+| Clip properties | Opacity, position X/Y, scale, rotation: live sliders, Reset |
 | Settings | Two real switches (show stats, loop playback) and a copyable device report |
 
-## What is NOT in Phase 1 (on purpose)
+## What is NOT built yet (on purpose)
 
 These screens from the specification are **not built yet**, because without the engine features
 behind them they would be buttons that do nothing:
 
 Project Management, Effects, Properties, Keyframe Editor, Graph Editor, Masking, Color Grading, Export.
 
-There is also **no importing of video/images, no saving of projects, no undo/redo and no export** yet.
+There is also **no video import, no saving of projects, no keyframes, no effects and no export** yet.
 Each of these arrives in the phase listed in the table below.
 
 | Phase | Content |
 |---|---|
-| 1 Foundation (this) | Engine core, render loop, JNI bridge, app shell, build + CI |
-| 2 Video editing | Import media, hardware decode, multi-layer timeline, trim / split, project save + Project Management screen |
+| 1 Foundation | Engine core, render loop, JNI bridge, app shell, build + CI |
+| 2 Editing | 2A (this build): photos, layers, transform, trim / split / duplicate, undo. 2B: video decode, project save + Project Management screen |
 | 3 Animation | Transforms, keyframes, Keyframe Editor, Graph Editor (curves), Properties panel |
 | 4 Effects | GPU effect passes (glow, blur, shake, colour correction…), Effects panel, Color Grading |
 | 5 Advanced tools | Masking, text, audio, transitions |

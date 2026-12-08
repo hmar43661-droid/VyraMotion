@@ -13,6 +13,9 @@ namespace {
 // mid-range phones. The project's real resolution is stored separately and used for export.
 constexpr int kMaxPreviewLongSide = 1920;
 
+// Quads are drawn this many pixels larger than the picture so the edge can fade smoothly.
+constexpr float kEdgeMarginPx = 1.0f;
+
 // Layer 1: animated deep-violet to electric-blue gradient (opaque background).
 const char* const kBackgroundShader = R"(
 vec4 shade(vec2 uv) {
@@ -55,7 +58,7 @@ vec4 shade(vec2 uv) {
 
 bool Compositor::init() {
     buildDiagnosticScene();
-    return !m_layers.empty();
+    return !m_layers.empty() && m_clipRenderer.init();
 }
 
 void Compositor::buildDiagnosticScene() {
@@ -75,12 +78,16 @@ void Compositor::buildDiagnosticScene() {
 void Compositor::release() {
     for (auto& layer : m_layers) layer->release();
     m_layers.clear();
+    m_textures.releaseAll();
+    m_clipRenderer.release();
     m_target.destroy();
 }
 
 void Compositor::setComposition(int width, int height) {
     width = std::max(1, width);
     height = std::max(1, height);
+    m_projectWidth = width;  // clip positions are in project pixels, even when the preview is smaller
+    m_projectHeight = height;
 
     const int longSide = std::max(width, height);
     if (longSide > kMaxPreviewLongSide) {
@@ -97,7 +104,8 @@ void Compositor::setComposition(int width, int height) {
     }
 }
 
-void Compositor::render(const FrameContext& frame) {
+void Compositor::render(const FrameContext& frame, const Timeline* timeline) {
+    m_textures.flush();  // turn queued pictures into GPU textures
     if (!m_target.valid()) return;
 
     FrameContext ctx = frame;
@@ -111,11 +119,35 @@ void Compositor::render(const FrameContext& frame) {
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);  // premultiplied alpha
-    for (auto& layer : m_layers) {
-        if (layer->visible && layer->opacity > 0.f) layer->render(ctx);
+    if (timeline == nullptr || timeline->clipCount() == 0) {
+        for (auto& layer : m_layers) {
+            if (layer->visible && layer->opacity > 0.f) layer->render(ctx);
+        }
+    } else {
+        drawClips(ctx, *timeline);
     }
     glDisable(GL_BLEND);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void Compositor::drawClips(const FrameContext& ctx, const Timeline& timeline) {
+    m_active.clear();
+    timeline.evaluate(static_cast<double>(ctx.frame), ctx.fpsNum, ctx.fpsDen, m_active);
+
+    // Positions are stored in PROJECT pixels (a 4K project has 3840 px across). The preview target can
+    // be smaller (capped at 1920), so scale them to the target; the picture then looks identical.
+    const float pixelScale = m_projectWidth > 0 ? static_cast<float>(ctx.width) / m_projectWidth : 1.f;
+
+    for (const ActiveClip& a : m_active) {
+        const ClipProps& p = a.clip->props;
+        if (a.media == nullptr || p.opacity <= 0.f) continue;
+        const TextureStore::Entry* tex = m_textures.find(a.media->id);
+        if (tex == nullptr) continue;  // picture not uploaded (yet): draw nothing for this clip
+
+        const QuadGeometry quad = buildQuad(ctx.width, ctx.height, tex->width, tex->height,
+                                            p.posX * pixelScale, p.posY * pixelScale, p.scaleX, p.scaleY, p.rotation, kEdgeMarginPx);
+        m_clipRenderer.draw(*tex, quad, p.opacity);
+    }
 }
 
 }  // namespace vyra

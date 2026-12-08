@@ -13,6 +13,8 @@ struct FrameContext {
     double progress = 0.0;     // 0..1 across the composition (1 on the last frame)
     int width = 0;             // composition render-target size in pixels
     int height = 0;
+    int fpsNum = 30;           // composition frame rate as a fraction (30000/1001 = 29.97)
+    int fpsDen = 1;
 };
 
 // Anything that can be drawn into the composition: a video, an image, text, a shape, an

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -12,6 +13,7 @@
 #include "gl/egl_context.h"
 #include "render/compositor.h"
 #include "render/presenter.h"
+#include "timeline/timeline.h"
 
 namespace vyra {
 
@@ -53,11 +55,20 @@ public:
     void stepFrames(int64_t delta);
     void requestRedraw();
 
+    // Replaces the whole editing model (media list + clips). Thread-safe; the render thread picks
+    // the new timeline up before its next frame.
+    void setTimeline(std::shared_ptr<const Timeline> timeline);
+    // Queues a decoded picture (RGBA8, premultiplied, first row = top) for upload to the GPU.
+    // The pixels are copied before this returns. False if the size or pointer is invalid.
+    bool setImage(int mediaId, int width, int height, const uint8_t* rgba);
+    void removeMedia(int mediaId);
+
     State state() const;
 
 private:
     void threadMain();
-    void renderFrame(int64_t frame, int fpsNum, int fpsDen, int64_t durationFrames);
+    void renderFrame(int64_t frame, int fpsNum, int fpsDen, int64_t durationFrames,
+                     const Timeline* timeline);
     void updateFpsMeter(int64_t nowNs);
     static int64_t nowNs();
 
@@ -76,6 +87,7 @@ private:
     bool m_dirty = true;       // something changed: draw one frame even if the frame number did not
     bool m_hasWindow = false;  // written by the render thread only
     bool m_quit = false;
+    std::shared_ptr<const Timeline> m_timeline;  // never null after construction of the first timeline
 
     std::atomic<int> m_renderFpsX100{0};
     std::atomic<bool> m_failed{false};

@@ -20,7 +20,7 @@ CPP_FILE = ROOT / "app" / "src" / "main" / "cpp" / "jni" / "jni_bridge.cpp"
 KOTLIN_TO_JNI = {
     "Long": "jlong", "Int": "jint", "Short": "jshort", "Byte": "jbyte",
     "Boolean": "jboolean", "Float": "jfloat", "Double": "jdouble",
-    "String": "jstring", "Surface": "jobject", "Unit": "void",
+    "String": "jstring", "Surface": "jobject", "ByteBuffer": "jobject", "Unit": "void",
     "LongArray": "jlongArray", "IntArray": "jintArray", "FloatArray": "jfloatArray",
     "ByteArray": "jbyteArray", "DoubleArray": "jdoubleArray",
 }

@@ -11,6 +11,7 @@
 #include <android/native_window_jni.h>
 #include <jni.h>
 
+#include <memory>
 #include <string>
 
 #include "engine/engine.h"
@@ -104,6 +105,46 @@ Java_com_vyra_motion_engine_NativeEngine_nativeGetState(JNIEnv* env, jobject, jl
     env->SetLongArrayRegion(out, 0, 5, values);
 }
 
+// Sends the whole editing model as text (see timeline/timeline.h for the format).
+// Returns "" on success, otherwise the parser's error message (the engine keeps the old timeline).
+JNIEXPORT jstring JNICALL
+Java_com_vyra_motion_engine_NativeEngine_nativeSetTimeline(JNIEnv* env, jobject, jlong handle,
+                                                           jstring text) {
+    Engine* engine = fromHandle(handle);
+    if (!engine || !text) return env->NewStringUTF("engine or text missing");
+    const char* chars = env->GetStringUTFChars(text, nullptr);
+    if (!chars) return env->NewStringUTF("out of memory");
+    const std::string source(chars);
+    env->ReleaseStringUTFChars(text, chars);
+
+    auto timeline = std::make_shared<vyra::Timeline>();
+    std::string error;
+    if (!vyra::Timeline::parse(source, *timeline, &error)) return env->NewStringUTF(error.c_str());
+    engine->setTimeline(std::move(timeline));
+    return env->NewStringUTF("");
+}
+
+// `pixels` must be a DIRECT ByteBuffer holding width*height*4 bytes (RGBA, premultiplied alpha).
+JNIEXPORT jboolean JNICALL
+Java_com_vyra_motion_engine_NativeEngine_nativeSetImage(JNIEnv* env, jobject, jlong handle,
+                                                        jint mediaId, jobject pixels, jint width,
+                                                        jint height) {
+    Engine* engine = fromHandle(handle);
+    if (!engine || !pixels || width <= 0 || height <= 0) return JNI_FALSE;
+    const void* address = env->GetDirectBufferAddress(pixels);
+    const jlong capacity = env->GetDirectBufferCapacity(pixels);
+    const jlong needed = static_cast<jlong>(width) * static_cast<jlong>(height) * 4;
+    if (address == nullptr || capacity < needed) return JNI_FALSE;
+    return engine->setImage(mediaId, width, height, static_cast<const uint8_t*>(address)) ? JNI_TRUE
+                                                                                          : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_vyra_motion_engine_NativeEngine_nativeRemoveMedia(JNIEnv*, jobject, jlong handle,
+                                                           jint mediaId) {
+    if (Engine* engine = fromHandle(handle)) engine->removeMedia(mediaId);
+}
+
 // ---------------------------------------------------------------- NativeInfo (no engine needed)
 
 // Returns "renderer\nvendor\nversion\nmaxTextureSize", or "" if OpenGL ES 3 is unavailable.
@@ -118,7 +159,7 @@ Java_com_vyra_motion_engine_NativeInfo_probeGlInfo(JNIEnv* env, jobject) {
 
 JNIEXPORT jstring JNICALL
 Java_com_vyra_motion_engine_NativeInfo_engineVersion(JNIEnv* env, jobject) {
-    return env->NewStringUTF("VyraEngine 0.1 (Phase 1)");
+    return env->NewStringUTF("VyraEngine 0.2 (Phase 2)");
 }
 
 }  // extern "C"

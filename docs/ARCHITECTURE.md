@@ -1,4 +1,4 @@
-# VYRA MOTION – Architecture (Phase 1)
+# VYRA MOTION – Architecture (Phase 1 + 2A)
 
 This document explains how the app is put together, how Kotlin and C++ talk to each other, how a
 frame gets onto the screen, and how the next phases plug in without rewriting what exists.
@@ -184,3 +184,37 @@ README lists what they did and did not prove.
   can be added if a real device needs it.
 * Export capability is only *estimated* from MediaCodec / GL limits on New Project (as a warning);
   real export validation arrives in Phase 6.
+
+## 10. Phase 2A additions: the editing model
+
+```
+ Kotlin (UI thread)                                    C++ (render thread)
+ ┌──────────────────────────┐   text "VYRA-TL 1"      ┌───────────────────────────┐
+ │ TimelineModel (pure)     │ ─────────────────────▶  │ Timeline::parse           │
+ │  media + clips + undo    │  NativeEngine.setTimeline│  (validates, keeps the   │
+ │ EditorActivity.commit()  │                         │   old one if invalid)     │
+ │ TimelineView, ClipPanel  │   decoded Bitmap        │ TextureStore (queue →     │
+ │ ImageLoader (background) │ ─────────────────────▶  │   GL textures per frame)  │
+ └──────────────────────────┘  NativeEngine.setImage  │ Compositor.drawClips      │
+                                                      │  Timeline::evaluate(frame)│
+                                                      │  buildQuad → ClipRenderer │
+                                                      └───────────────────────────┘
+```
+
+* **One source of truth.** `TimelineModel` (Kotlin, no Android classes, unit-tested on a plain JVM)
+  holds every media item and clip. After each change `EditorActivity.commit()` serialises it and sends
+  the whole text to the engine. The engine parses it with the same rules and swaps it in atomically;
+  invalid text is refused with a message and the old timeline keeps playing.
+* **Text protocol** (`timeline/timeline.h`): header `VYRA-TL 1`, then `M` lines (media: id, type, w, h,
+  dur) and `C` lines (clips: id, media, track, start, len, in, speed, opacity, x, y, sx, sy, rot) as
+  `key=value`. Unknown keys and records are ignored, so later phases add keys without breaking older code.
+* **Units.** Positions are in *project pixels* from the picture centre (+y down); scale in percent of the
+  "fit inside the composition" size; rotation in degrees clockwise. The compositor scales positions to the
+  (at most 1920 px) preview target, so a 4K project looks identical in preview and export.
+* **Pictures** are decoded off the UI thread (`ImageLoader`), uploaded as premultiplied RGBA with mipmaps
+  by the render thread (`TextureStore`), and drawn as a transformed quad with a one-pixel anti-aliased edge.
+* **Layers** are tracks; higher tracks draw on top. Clips on one track never overlap (the model refuses).
+* **Sub-frame evaluation.** `Timeline::evaluate` takes a fractional frame, which is what Motion Blur and
+  S_Shake sampling will use.
+* **Gates in CI:** native tests (timeline parser, transform maths), JNI name check, resource check, then
+  the JUnit tests of the editing model run before the APK is assembled.

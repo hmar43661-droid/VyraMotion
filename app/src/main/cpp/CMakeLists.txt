@@ -12,8 +12,11 @@ add_library(vyra_engine SHARED
     gl/egl_context.cpp
     gl/gl_utils.cpp
     render/shader_layer.cpp
+    render/texture_store.cpp
+    render/clip_renderer.cpp
     render/compositor.cpp
     render/presenter.cpp
+    timeline/timeline.cpp
     engine/engine.cpp
     jni/jni_bridge.cpp
 )

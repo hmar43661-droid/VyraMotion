@@ -1,6 +1,7 @@
 #include "engine/engine.h"
 
 #include <chrono>
+#include <utility>
 
 #include "core/log.h"
 
@@ -113,6 +114,24 @@ void Engine::requestRedraw() {
     m_wake.notify_all();
 }
 
+void Engine::setTimeline(std::shared_ptr<const Timeline> timeline) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_timeline = std::move(timeline);
+    m_dirty = true;
+    m_wake.notify_all();
+}
+
+bool Engine::setImage(int mediaId, int width, int height, const uint8_t* rgba) {
+    if (!m_compositor.textures().queueImage(mediaId, width, height, rgba)) return false;
+    requestRedraw();
+    return true;
+}
+
+void Engine::removeMedia(int mediaId) {
+    m_compositor.textures().queueRemove(mediaId);
+    requestRedraw();
+}
+
 Engine::State Engine::state() const {
     State s;
     {
@@ -152,6 +171,7 @@ void Engine::threadMain() {
         int fpsNum = 30;
         int fpsDen = 1;
         int64_t duration = 1;
+        std::shared_ptr<const Timeline> timeline;
 
         {
             std::unique_lock<std::mutex> lock(m_mutex);
@@ -185,6 +205,7 @@ void Engine::threadMain() {
             fpsNum = m_clock.fpsNum();
             fpsDen = m_clock.fpsDen();
             duration = m_clock.durationFrames();
+            timeline = m_timeline;
             dirty = m_dirty;
             m_dirty = false;
         }
@@ -219,7 +240,7 @@ void Engine::threadMain() {
         }
 
         if (glReady && m_egl.hasWindow() && (dirty || frame != lastRenderedFrame)) {
-            renderFrame(frame, fpsNum, fpsDen, duration);
+            renderFrame(frame, fpsNum, fpsDen, duration, timeline.get());
             lastRenderedFrame = frame;
         }
     }
@@ -237,15 +258,18 @@ void Engine::threadMain() {
     }
 }
 
-void Engine::renderFrame(int64_t frame, int fpsNum, int fpsDen, int64_t durationFrames) {
+void Engine::renderFrame(int64_t frame, int fpsNum, int fpsDen, int64_t durationFrames,
+                         const Timeline* timeline) {
     FrameContext fc;
     fc.frame = frame;
+    fc.fpsNum = fpsNum;
+    fc.fpsDen = fpsDen;
     fc.timeSec = static_cast<double>(frame) * fpsDen / fpsNum;
     fc.progress = durationFrames > 1
                       ? static_cast<double>(frame) / static_cast<double>(durationFrames - 1)
                       : 0.0;
 
-    m_compositor.render(fc);
+    m_compositor.render(fc, timeline);
     m_presenter.present(m_compositor.target(), m_egl.surfaceWidth(), m_egl.surfaceHeight());
 
     if (!m_egl.swap()) {

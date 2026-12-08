@@ -16,3 +16,10 @@ add_executable(frame_clock_test
 target_include_directories(frame_clock_test PRIVATE ${ENGINE_SRC})
 target_compile_options(frame_clock_test PRIVATE -Wall -Wextra)
 add_test(NAME frame_clock COMMAND frame_clock_test)
+
+add_executable(timeline_test
+    timeline_test.cpp
+    ${ENGINE_SRC}/timeline/timeline.cpp)
+target_include_directories(timeline_test PRIVATE ${ENGINE_SRC})
+target_compile_options(timeline_test PRIVATE -Wall -Wextra)
+add_test(NAME timeline COMMAND timeline_test)

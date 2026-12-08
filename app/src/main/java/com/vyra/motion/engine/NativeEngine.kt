@@ -1,6 +1,8 @@
 package com.vyra.motion.engine
 
+import android.graphics.Bitmap
 import android.view.Surface
+import java.nio.ByteBuffer
 
 /**
  * One native engine = one open project. It owns the render thread and the OpenGL context.
@@ -69,6 +71,38 @@ class NativeEngine {
         if (handle != 0L) nativeRedraw(handle)
     }
 
+    /**
+     * Sends the whole editing model (see TimelineModel.serialize) to the engine. Returns null when the
+     * engine accepted it, or a short error message when the text was invalid (the engine then keeps
+     * showing the previous timeline).
+     */
+    fun setTimeline(text: String): String? {
+        if (handle == 0L) return null
+        val error = nativeSetTimeline(handle, text)
+        return if (error.isEmpty()) null else error
+    }
+
+    /**
+     * Uploads a decoded picture for media item [mediaId]. [bitmap] must be ARGB_8888 (premultiplied,
+     * the Android default) and no larger than the GPU texture limit. The pixels are copied
+     * immediately, so the bitmap can be recycled afterwards. Returns false if the engine refused it.
+     */
+    fun setImage(mediaId: Int, bitmap: Bitmap): Boolean {
+        if (handle == 0L) return false
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0 || bitmap.config != Bitmap.Config.ARGB_8888) return false
+        val pixels = ByteBuffer.allocateDirect(width * height * 4)
+        bitmap.copyPixelsToBuffer(pixels)
+        pixels.rewind()
+        return nativeSetImage(handle, mediaId, pixels, width, height)
+    }
+
+    /** Frees the GPU memory of a media item that is no longer needed. */
+    fun removeMedia(mediaId: Int) {
+        if (handle != 0L) nativeRemoveMedia(handle, mediaId)
+    }
+
     fun readState(): State {
         if (handle == 0L) return State(0L, false, 1L, 0f, false)
         nativeGetState(handle, stateBuffer)
@@ -108,4 +142,13 @@ class NativeEngine {
     private external fun nativeStep(handle: Long, delta: Long)
     private external fun nativeRedraw(handle: Long)
     private external fun nativeGetState(handle: Long, out: LongArray)
+    private external fun nativeSetTimeline(handle: Long, text: String): String
+    private external fun nativeSetImage(
+        handle: Long,
+        mediaId: Int,
+        pixels: ByteBuffer,
+        width: Int,
+        height: Int
+    ): Boolean
+    private external fun nativeRemoveMedia(handle: Long, mediaId: Int)
 }

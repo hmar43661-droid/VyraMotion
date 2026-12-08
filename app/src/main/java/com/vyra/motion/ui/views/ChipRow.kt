@@ -25,6 +25,9 @@ class ChipRow @JvmOverloads constructor(
     var selectedIndex: Int = -1
         private set
 
+    /** Height of each chip. Set before [setOptions]. */
+    var chipHeightDp: Int = 44
+
     init {
         orientation = HORIZONTAL
     }
@@ -34,7 +37,7 @@ class ChipRow @JvmOverloads constructor(
         chips.clear()
         val density = resources.displayMetrics.density
         val gap = (3 * density).toInt()
-        val chipHeight = (44 * density).toInt()
+        val chipHeight = (chipHeightDp * density).toInt()
         for ((index, label) in labels.withIndex()) {
             val chip = TextView(context)
             chip.text = label

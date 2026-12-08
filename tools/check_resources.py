@@ -95,6 +95,21 @@ def main():
                     print(f"ERROR  {f.relative_to(ROOT)}: style parent {parent} does not exist")
                     problems += 1
 
+    # 2b. Implicit style parents. A style named "A.B.C" with no parent="..." attribute silently
+    #     gets "A.B" as its parent, and the Android resource linker (aapt2) fails the build if
+    #     "A.B" is not defined. (Found by a real CI failure: "resource style/Text.Vyra not found".)
+    for f in sorted(RES.glob("values*/*.xml")):
+        for el in ET.parse(f).getroot():
+            if el.tag != "style" or el.get("parent") is not None:
+                continue
+            name = el.get("name", "")
+            if "." in name:
+                implicit_parent = name.rsplit(".", 1)[0]
+                if implicit_parent not in defined.get("style", set()):
+                    print(f"ERROR  {f.relative_to(ROOT)}: style {name} has the implicit parent "
+                          f"{implicit_parent}, which is not defined (add it, or give {name} a parent=)")
+                    problems += 1
+
     # 3. R.x.y used in Kotlin
     used_in_kotlin = {}
     for f in sorted(KOTLIN.rglob("*.kt")):
