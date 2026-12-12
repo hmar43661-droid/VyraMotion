@@ -28,6 +28,12 @@ class ChipRow @JvmOverloads constructor(
     /** Height of each chip. Set before [setOptions]. */
     var chipHeightDp: Int = 44
 
+    /**
+     * When true the chips keep their natural width (the row is meant to sit inside a HorizontalScrollView)
+     * instead of sharing the width equally. Set before [setOptions].
+     */
+    var scrollable: Boolean = false
+
     init {
         orientation = HORIZONTAL
     }
@@ -48,7 +54,12 @@ class ChipRow @JvmOverloads constructor(
             chip.setBackgroundResource(R.drawable.bg_chip)
             chip.isClickable = true
             chip.isFocusable = true
-            val params = LinearLayout.LayoutParams(0, chipHeight, 1f)
+            val params = if (scrollable) {
+                chip.setPadding((14 * density).toInt(), 0, (14 * density).toInt(), 0)
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, chipHeight)
+            } else {
+                LinearLayout.LayoutParams(0, chipHeight, 1f)
+            }
             params.marginStart = if (index == 0) 0 else gap
             params.marginEnd = if (index == labels.size - 1) 0 else gap
             chip.layoutParams = params

@@ -159,7 +159,7 @@ Java_com_vyra_motion_engine_NativeInfo_probeGlInfo(JNIEnv* env, jobject) {
 
 JNIEXPORT jstring JNICALL
 Java_com_vyra_motion_engine_NativeInfo_engineVersion(JNIEnv* env, jobject) {
-    return env->NewStringUTF("VyraEngine 0.2 (Phase 2)");
+    return env->NewStringUTF("VyraEngine 0.3 (Phase 3A)");
 }
 
 }  // extern "C"

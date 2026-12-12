@@ -15,6 +15,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.vyra.motion.R
 import com.vyra.motion.data.AppPrefs
+import com.vyra.motion.data.ClipEditor
+import com.vyra.motion.data.ClipProperty
 import com.vyra.motion.data.MediaKind
 import com.vyra.motion.data.ProjectSpec
 import com.vyra.motion.data.TimelineModel
@@ -199,6 +201,11 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
             seek = findViewById<SeekBar>(R.id.propSeek),
             valueText = findViewById(R.id.propValue),
             resetButton = findViewById(R.id.propReset),
+            stopwatch = findViewById(R.id.keyStopwatch),
+            keyPrev = findViewById(R.id.keyPrev),
+            keyToggle = findViewById(R.id.keyToggle),
+            keyNext = findViewById(R.id.keyNext),
+            keyEase = findViewById(R.id.keyEase),
             projectWidth = projectSpec.width,
             projectHeight = projectSpec.height,
             host = this
@@ -268,7 +275,7 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
         setToolEnabled(toolDelete, hasSelection)
         setToolEnabled(toolUndo, tl.canUndo)
         setToolEnabled(toolRedo, tl.canRedo)
-        clipPanel.bind(tl.selectedClip())
+        clipPanel.bind(tl.selectedClip(), playhead())
         sceneNote.visibility = if (tl.clips.isEmpty()) View.VISIBLE else View.GONE
         timeline.invalidate()
     }
@@ -280,20 +287,57 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
 
     // ------------------------------------------------------------------------------ ClipPanel.Host
 
-    override fun onGestureStart(clipId: Int) {
-        model?.beginGesture()
+    /** The playhead as a timeline frame (what the engine is showing right now). */
+    private fun playhead(): Long = engine?.readState()?.frame ?: max(lastFrame, 0L)
+
+    override fun onGestureStart(clipId: Int, property: ClipProperty) {
+        val tl = model ?: return
+        // an animated value is written at the playhead, so the playhead must stand still while dragging
+        val clip = tl.clipById(clipId)
+        if (clip != null && ClipEditor.isAnimated(clip, property)) engine?.pause()
+        tl.beginGesture()
     }
 
     override fun onValue(clipId: Int, property: ClipProperty, value: Float) {
         val tl = model ?: return
-        tl.updateProps(clipId, false) { property.write(it, value) }
+        val frame = playhead()
+        if (!ClipEditor.setValue(tl, clipId, property, value, frame)) return
         engine?.setTimeline(tl.serialize())
+        clipPanel.bind(tl.selectedClip(), frame)
         timeline.invalidate()
     }
 
     override fun onReset(clipId: Int, property: ClipProperty) {
         val tl = model ?: return
-        tl.updateProps(clipId, true) { property.write(it, property.defaultValue()) }
+        ClipEditor.reset(tl, clipId, property)
+        commit()
+    }
+
+    override fun onStopwatch(clipId: Int, property: ClipProperty) {
+        val tl = model ?: return
+        engine?.pause()
+        if (!ClipEditor.toggleStopwatch(tl, clipId, property, playhead())) toast(R.string.key_outside_clip)
+        commit()
+    }
+
+    override fun onKey(clipId: Int, property: ClipProperty) {
+        val tl = model ?: return
+        engine?.pause()
+        if (!ClipEditor.toggleKey(tl, clipId, property, playhead())) toast(R.string.key_outside_clip)
+        commit()
+    }
+
+    override fun onJump(clipId: Int, property: ClipProperty, forward: Boolean) {
+        val tl = model ?: return
+        val target = ClipEditor.jumpTarget(tl, clipId, property, playhead(), forward) ?: return
+        engine?.pause()
+        engine?.seek(target)
+        // the panel follows the playhead by itself on the next screen refresh (see refreshState)
+    }
+
+    override fun onEase(clipId: Int, property: ClipProperty) {
+        val tl = model ?: return
+        ClipEditor.cycleInterp(tl, clipId, property, playhead())
         commit()
     }
 
@@ -415,6 +459,8 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
             timecodeText.text = formatTimecode(state.frame, fps) + " / " + formatTimecode(state.durationFrames, fps)
             frameCounterText.text = String.format(Locale.US, "%d/%d", state.frame + 1L, state.durationFrames)
             timeline.setState(state.frame, state.durationFrames, fps)
+            val tl = model
+            if (tl != null) clipPanel.bind(tl.selectedClip(), state.frame)
         }
 
         if (lastPlaying != state.playing) {

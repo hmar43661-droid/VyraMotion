@@ -139,13 +139,14 @@ void Compositor::drawClips(const FrameContext& ctx, const Timeline& timeline) {
     const float pixelScale = m_projectWidth > 0 ? static_cast<float>(ctx.width) / m_projectWidth : 1.f;
 
     for (const ActiveClip& a : m_active) {
-        const ClipProps& p = a.clip->props;
+        const ClipProps& p = a.props;  // keyframes already applied for this frame
         if (a.media == nullptr || p.opacity <= 0.f) continue;
         const TextureStore::Entry* tex = m_textures.find(a.media->id);
         if (tex == nullptr) continue;  // picture not uploaded (yet): draw nothing for this clip
 
         const QuadGeometry quad = buildQuad(ctx.width, ctx.height, tex->width, tex->height,
-                                            p.posX * pixelScale, p.posY * pixelScale, p.scaleX, p.scaleY, p.rotation, kEdgeMarginPx);
+                                            p.posX * pixelScale, p.posY * pixelScale, p.scaleX, p.scaleY, p.rotation, kEdgeMarginPx,
+                                            p.pivotX, p.pivotY);
         m_clipRenderer.draw(*tex, quad, p.opacity);
     }
 }

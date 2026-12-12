@@ -218,3 +218,23 @@ README lists what they did and did not prove.
   S_Shake sampling will use.
 * **Gates in CI:** native tests (timeline parser, transform maths), JNI name check, resource check, then
   the JUnit tests of the editing model run before the APK is assembled.
+
+## 11. Phase 3A additions: keyframes and pivot
+
+* **Protocol `VYRA-TL 2`** (header 1 is still accepted). `C` lines gain `px` / `py` (pivot, 0..1 across the
+  picture, 0.5 = centre). New `K` lines carry the keyframes:
+  `K clip=<id> ch=<opacity|x|y|sx|sy|rot|px|py> f=<frames since the clip started> v=<value> i=<lin|hold|ease|in|out>`.
+  `f` may be negative (a clip trimmed after keys were made). Duplicate frame: the later line wins. Values are
+  clamped to the channel range. A key for an unknown clip is an error (the old timeline keeps playing); an
+  unknown channel is ignored; an unknown easing means linear.
+* **One rule for both languages.** The value between two keys uses the easing of the LEFT key (it belongs to
+  the segment after the key); before the first key and after the last key the value is held. `Timeline::evaluate`
+  (C++) and `Clip.propsAt` (Kotlin) give identical numbers (checked on 1280 random cases, including after split
+  and trim). Fractional frames are supported on purpose: Motion Blur (Phase 5) samples between frames.
+* **Pivot.** Position = where the pivot lands; scale and rotation turn around the pivot (`buildQuad`).
+* **Model rules** (`TimelineModel`, unit-tested): keys are clip-local; trimming the start shifts keys by the
+  trimmed amount; split writes boundary keys on both halves so the motion continues exactly (eased segments are
+  re-eased, linear and hold are exact); duplicate copies keys; move and trim-end leave keys alone; undo/redo
+  restore keys; a slider on an animated property writes a key at the playhead (refused outside the clip).
+* **UI.** `ClipEditor` (pure Kotlin, `data/ClipProperty.kt`) holds what each button does; `ClipPanel` only shows the
+  model and reports presses; `TimelineView` draws one diamond per key of the selected clip.

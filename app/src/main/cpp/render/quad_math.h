@@ -24,11 +24,13 @@ struct QuadGeometry {
 };
 
 // A picture is first scaled to FIT inside the composition (contain), then scaled by scaleX/scaleY
-// percent, rotated clockwise by rotationDeg around its centre and moved by posX/posY pixels
-// (from the composition centre, +y down).
+// percent and rotated clockwise by rotationDeg, both around its PIVOT, and placed so that the pivot
+// lands posX/posY pixels from the composition centre (+y down). pivotX/pivotY are 0..1 across the
+// picture (0 = left/top edge, 0.5 = centre, 1 = right/bottom edge); the centre pivot gives the
+// classic "rotate around the middle" behaviour.
 inline QuadGeometry buildQuad(int compW, int compH, int mediaW, int mediaH, float posX, float posY,
                               float scaleXPct, float scaleYPct, float rotationDeg,
-                              float marginPx) {
+                              float marginPx, float pivotX = 0.5f, float pivotY = 0.5f) {
     QuadGeometry q;
     if (compW <= 0 || compH <= 0 || mediaW <= 0 || mediaH <= 0) {
         q.visible = false;
@@ -48,6 +50,9 @@ inline QuadGeometry buildQuad(int compW, int compH, int mediaW, int mediaH, floa
     const double s = std::sin(rad);
     const double cx = 0.5 * compW + posX;
     const double cy = 0.5 * compH + posY;
+    // The pivot's offset from the picture centre, in the scaled (on-screen) size of the picture.
+    const double pivotOffX = (pivotX - 0.5) * 2.0 * halfW;
+    const double pivotOffY = (pivotY - 0.5) * 2.0 * halfH;
 
     // Local corner signs (TL, TR, BL, BR) in a y-down frame.
     static const int kSx[4] = {-1, 1, -1, 1};
@@ -55,9 +60,11 @@ inline QuadGeometry buildQuad(int compW, int compH, int mediaW, int mediaH, floa
     for (int i = 0; i < 4; ++i) {
         const double lx = kSx[i] * (halfW + marginPx);
         const double ly = kSy[i] * (halfH + marginPx);
-        // clockwise on a y-down screen
-        const double rx = lx * c - ly * s;
-        const double ry = lx * s + ly * c;
+        // rotate around the pivot (clockwise on a y-down screen)
+        const double dx = lx - pivotOffX;
+        const double dy = ly - pivotOffY;
+        const double rx = dx * c - dy * s;
+        const double ry = dx * s + dy * c;
         const double px = cx + rx;
         const double py = cy + ry;
         q.corner[i] = {static_cast<float>(px / compW * 2.0 - 1.0),

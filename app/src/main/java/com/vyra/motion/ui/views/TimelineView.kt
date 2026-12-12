@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.core.content.ContextCompat
 import com.vyra.motion.R
+import com.vyra.motion.data.Channel
 import com.vyra.motion.data.Clip
 import com.vyra.motion.data.MediaKind
 import com.vyra.motion.data.TimelineModel
@@ -148,6 +149,16 @@ class TimelineView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.vyra_text_faint)
         strokeWidth = dp(1f)
     }
+
+    private val keyFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_white) }
+    private val keyNowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_neon) }
+    private val keyOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, R.color.vyra_violet_deep)
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1.5f)
+    }
+    private val keyPath = Path()
+    private val allChannels = Channel.values().toList()
 
     private val gutter = dp(16f)
     private val rulerHeight = dp(28f)
@@ -376,6 +387,31 @@ class TimelineView @JvmOverloads constructor(
             canvas.drawRoundRect(tmpRect, dp(2f), dp(2f), handlePaint)
             tmpRect.set(clipRect.right - dp(6f), cy - handleH / 2f, clipRect.right - dp(2f), cy + handleH / 2f)
             canvas.drawRoundRect(tmpRect, dp(2f), dp(2f), handlePaint)
+            if (alpha >= 1f) drawKeyframes(canvas, clip, start)
+        }
+    }
+
+    /**
+     * One diamond per keyframe of the clip (all properties together) along the lower edge of the bar. The one
+     * under the playhead is drawn in the accent colour. Keys outside the clip (left over after a trim) are not shown.
+     */
+    private fun drawKeyframes(canvas: Canvas, clip: Clip, start: Long) {
+        if (clip.keys.isEmpty()) return
+        val localNow = frame - clip.startFrame
+        val cy = clipRect.bottom - dp(9f)
+        val r = dp(5f)
+        for (kf in clip.keyFrames(allChannels)) {
+            if (kf < 0L || kf >= clip.durationFrames) continue
+            val x = xForFrame(start + kf)
+            if (x < -r || x > width + r) continue
+            keyPath.reset()
+            keyPath.moveTo(x, cy - r)
+            keyPath.lineTo(x + r, cy)
+            keyPath.lineTo(x, cy + r)
+            keyPath.lineTo(x - r, cy)
+            keyPath.close()
+            canvas.drawPath(keyPath, if (kf == localNow) keyNowPaint else keyFillPaint)
+            canvas.drawPath(keyPath, keyOutlinePaint)
         }
     }
 

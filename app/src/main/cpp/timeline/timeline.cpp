@@ -62,7 +62,110 @@ float clampf(double v, double lo, double hi) {
     return static_cast<float>(std::min(hi, std::max(lo, v)));
 }
 
+constexpr size_t kMaxKeysPerChannel = 5000;
+
 }  // namespace
+
+// ---------------------------------------------------------------------------------- channels + keys
+
+const char* channelToken(Channel c) {
+    switch (c) {
+        case Channel::Opacity:  return "opacity";
+        case Channel::PosX:     return "x";
+        case Channel::PosY:     return "y";
+        case Channel::ScaleX:   return "sx";
+        case Channel::ScaleY:   return "sy";
+        case Channel::Rotation: return "rot";
+        case Channel::PivotX:   return "px";
+        case Channel::PivotY:   return "py";
+        case Channel::Count:    break;
+    }
+    return "";
+}
+
+bool channelFromToken(const std::string& token, Channel& out) {
+    for (int i = 0; i < kChannelCount; ++i) {
+        const Channel c = static_cast<Channel>(i);
+        if (token == channelToken(c)) {
+            out = c;
+            return true;
+        }
+    }
+    return false;
+}
+
+void channelRange(Channel c, double& lo, double& hi) {
+    switch (c) {
+        case Channel::Opacity:  lo = 0.0;       hi = 1.0;      break;
+        case Channel::PosX:
+        case Channel::PosY:     lo = -100000.0; hi = 100000.0; break;
+        case Channel::ScaleX:
+        case Channel::ScaleY:   lo = 0.0;       hi = 10000.0;  break;
+        case Channel::Rotation: lo = -36000.0;  hi = 36000.0;  break;
+        case Channel::PivotX:
+        case Channel::PivotY:   lo = -10.0;     hi = 10.0;     break;
+        case Channel::Count:    lo = 0.0;       hi = 0.0;      break;
+    }
+}
+
+double easeCurve(Interp interp, double t) {
+    t = std::min(1.0, std::max(0.0, t));
+    switch (interp) {
+        case Interp::Ease:    return t * t * (3.0 - 2.0 * t);        // smooth at both ends
+        case Interp::EaseIn:  return t * t;                           // starts slowly
+        case Interp::EaseOut: return 1.0 - (1.0 - t) * (1.0 - t);   // ends slowly
+        case Interp::Linear:
+        case Interp::Hold:    return t;
+    }
+    return t;
+}
+
+float& ClipProps::ref(Channel c) {
+    switch (c) {
+        case Channel::Opacity:  return opacity;
+        case Channel::PosX:     return posX;
+        case Channel::PosY:     return posY;
+        case Channel::ScaleX:   return scaleX;
+        case Channel::ScaleY:   return scaleY;
+        case Channel::Rotation: return rotation;
+        case Channel::PivotX:   return pivotX;
+        case Channel::PivotY:   return pivotY;
+        case Channel::Count:    break;
+    }
+    return opacity;  // unreachable for valid channels
+}
+
+float ClipProps::get(Channel c) const { return const_cast<ClipProps*>(this)->ref(c); }
+
+float valueAtKeys(const std::vector<Keyframe>& keys, double localFrame, float fallback) {
+    if (keys.empty()) return fallback;
+    const double first = static_cast<double>(keys.front().frame);
+    const double last = static_cast<double>(keys.back().frame);
+    if (localFrame <= first) return keys.front().value;
+    if (localFrame >= last) return keys.back().value;
+
+    // first key strictly after localFrame; the segment is [previous, that key]
+    const auto next = std::upper_bound(keys.begin(), keys.end(), localFrame,
+                                       [](double f, const Keyframe& k) { return f < static_cast<double>(k.frame); });
+    const Keyframe& b = *next;
+    const Keyframe& a = *(next - 1);
+    if (a.interp == Interp::Hold) return a.value;
+    const double span = static_cast<double>(b.frame - a.frame);
+    const double t = (localFrame - static_cast<double>(a.frame)) / span;
+    return static_cast<float>(a.value + (b.value - a.value) * easeCurve(a.interp, t));
+}
+
+ClipProps Clip::propsAt(double localFrame) const {
+    ClipProps p = props;
+    for (int i = 0; i < kChannelCount; ++i) {
+        if (keys[i].empty()) continue;
+        const Channel c = static_cast<Channel>(i);
+        p.ref(c) = valueAtKeys(keys[i], localFrame, props.get(c));
+    }
+    return p;
+}
+
+// ---------------------------------------------------------------------------------- parsing
 
 bool Timeline::parse(const std::string& text, Timeline& out, std::string* error) {
     auto fail = [&](const std::string& message) {
@@ -76,14 +179,22 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
     int lineNo = 0;
     bool sawHeader = false;
 
+    struct PendingKey {
+        int line;
+        int clipId;
+        Channel channel;
+        Keyframe key;
+    };
+    std::vector<PendingKey> pendingKeys;  // K lines are resolved after every clip is known
+
     while (std::getline(stream, line)) {
         ++lineNo;
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty() || line[0] == '#') continue;
 
         if (!sawHeader) {
-            if (line.rfind("VYRA-TL 1", 0) != 0) {
-                return fail(lineError(lineNo, "expected header 'VYRA-TL 1'"));
+            if (line != "VYRA-TL 1" && line != "VYRA-TL 2") {
+                return fail(lineError(lineNo, "expected header 'VYRA-TL 1' or 'VYRA-TL 2'"));
             }
             sawHeader = true;
             continue;
@@ -139,6 +250,8 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
                 {"sx", &c.props.scaleX, 0.0, 10000.0},
                 {"sy", &c.props.scaleY, 0.0, 10000.0},
                 {"rot", &c.props.rotation, -36000.0, 36000.0},
+                {"px", &c.props.pivotX, -10.0, 10.0},
+                {"py", &c.props.pivotY, -10.0, 10.0},
             };
             for (const Opt& o : opts) {
                 double v = 0.0;
@@ -149,6 +262,33 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
                 if (r == Read::Ok) *o.dst = clampf(v, o.lo, o.hi);
             }
             result.m_clips.push_back(c);
+        } else if (kind == 'K') {
+            const Fields f = splitFields(line);
+            int64_t clipId = 0, frame = 0;
+            double value = 0.0;
+            if (readInt64(f, "clip", clipId) != Read::Ok) return fail(lineError(lineNo, "keyframe needs a numeric clip="));
+            if (readInt64(f, "f", frame) != Read::Ok) return fail(lineError(lineNo, "keyframe needs a numeric f="));
+            if (readDouble(f, "v", value) != Read::Ok) return fail(lineError(lineNo, "keyframe needs a numeric v="));
+            const auto ch = f.find("ch");
+            Channel channel = Channel::Opacity;
+            if (ch == f.end()) return fail(lineError(lineNo, "keyframe needs ch="));
+            if (!channelFromToken(ch->second, channel)) continue;  // a property from a newer app: ignore
+            Interp interp = Interp::Linear;
+            const auto it = f.find("i");
+            if (it != f.end()) {
+                if (it->second == "hold") interp = Interp::Hold;
+                else if (it->second == "ease") interp = Interp::Ease;
+                else if (it->second == "in") interp = Interp::EaseIn;
+                else if (it->second == "out") interp = Interp::EaseOut;
+                // "lin" and anything unknown: straight line
+            }
+            double lo = 0.0, hi = 0.0;
+            channelRange(channel, lo, hi);
+            Keyframe k;
+            k.frame = frame;
+            k.value = clampf(value, lo, hi);
+            k.interp = interp;
+            pendingKeys.push_back({lineNo, static_cast<int>(clipId), channel, k});
         }
         // any other record letter: ignored on purpose (newer Kotlin, older engine)
     }
@@ -164,6 +304,40 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
         }
         if (!seen.emplace(c.id, true).second) {
             return fail("duplicate clip id " + std::to_string(c.id));
+        }
+    }
+
+    // Attach the keyframes to their clips: sorted by frame, one key per frame (the later line wins).
+    for (const PendingKey& pk : pendingKeys) {
+        Clip* target = nullptr;
+        for (Clip& c : result.m_clips) {
+            if (c.id == pk.clipId) {
+                target = &c;
+                break;
+            }
+        }
+        if (target == nullptr) {
+            return fail(lineError(pk.line, "keyframe refers to unknown clip " + std::to_string(pk.clipId)));
+        }
+        std::vector<Keyframe>& list = target->keys[static_cast<int>(pk.channel)];
+        if (list.size() >= kMaxKeysPerChannel) {
+            return fail(lineError(pk.line, "too many keyframes on one property"));
+        }
+        list.push_back(pk.key);
+    }
+    for (Clip& c : result.m_clips) {
+        for (auto& list : c.keys) {
+            std::stable_sort(list.begin(), list.end(),
+                             [](const Keyframe& a, const Keyframe& b) { return a.frame < b.frame; });
+            std::vector<Keyframe> unique;
+            for (const Keyframe& k : list) {
+                if (!unique.empty() && unique.back().frame == k.frame) {
+                    unique.back() = k;
+                } else {
+                    unique.push_back(k);
+                }
+            }
+            list.swap(unique);
         }
     }
 
@@ -196,6 +370,7 @@ void Timeline::evaluate(double frame, int fpsNum, int fpsDen, std::vector<Active
         a.clip = &c;
         a.media = findMedia(c.mediaId);
         a.localFrame = frame - start;
+        a.props = c.propsAt(a.localFrame);
         a.srcTimeSec = static_cast<double>(c.srcInUs) / 1e6 +
                        a.localFrame * secondsPerFrame * static_cast<double>(c.speed);
         out.push_back(a);

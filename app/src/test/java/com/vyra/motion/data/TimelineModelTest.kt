@@ -317,15 +317,15 @@ class TimelineModelTest {
         val a = m.addClip(img.id, 30)!!
         m.updateProps(a.id, true) { it.copy(opacity = 0.5f, posX = 100f, posY = -50f, scaleX = 80f, scaleY = 80f, rotation = 15f) }
         val lines = m.serialize().trimEnd().split("\n")
-        assertEquals("VYRA-TL 1", lines[0])
+        assertEquals("VYRA-TL 2", lines[0])
         assertEquals("M id=1 type=image w=1920 h=1080 dur=0", lines[1])
-        assertEquals("C id=1 media=1 track=0 start=30 len=150 in=0 speed=1 opacity=0.5 x=100 y=-50 sx=80 sy=80 rot=15", lines[2])
+        assertEquals("C id=1 media=1 track=0 start=30 len=150 in=0 speed=1 opacity=0.5 x=100 y=-50 sx=80 sy=80 rot=15 px=0.5 py=0.5", lines[2])
         assertEquals(3, lines.size)
     }
 
     @Test
     fun an_empty_project_serialises_to_just_the_header() {
-        assertEquals("VYRA-TL 1\n", model().serialize())
+        assertEquals("VYRA-TL 2\n", model().serialize())
     }
 
     @Test

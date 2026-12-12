@@ -3,7 +3,7 @@
 Professional video editing and motion graphics for Android. The picture is produced by a native
 **C++ engine (OpenGL ES 3)**; Kotlin only provides the Android screens around it.
 
-**Current state: Phase 2A – photo editing.** The full list of what works, what is planned, and the
+**Current state: Phase 3A – photo editing with keyframe animation.** The full list of what works, what is planned, and the
 requested effect catalogue with honest status is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
@@ -19,7 +19,8 @@ requested effect catalogue with honest status is in [docs/ROADMAP.md](docs/ROADM
 | Editor | Live preview, timecode, play / pause, ±1 frame, loop toggle, frame-rate overlay |
 | Photo import | Several photos at once from the gallery, EXIF rotation applied, stored on the GPU (max 2048 px) |
 | Timeline | Up to 6 layers, select / move / trim, split at the playhead, duplicate, delete, undo / redo, pinch zoom, snapping |
-| Clip properties | Opacity, position X/Y, scale, rotation: live sliders, Reset |
+| Clip properties | Opacity, position X/Y, scale / width / height, rotation (turns × degrees), pivot X/Y: live sliders, Reset |
+| Keyframes | Stopwatch, diamond, previous / next key, easing per segment, keys shown on the timeline, undo-able |
 | Settings | Two real switches (show stats, loop playback) and a copyable device report |
 
 ## What is NOT built yet (on purpose)
@@ -27,7 +28,7 @@ requested effect catalogue with honest status is in [docs/ROADMAP.md](docs/ROADM
 These screens from the specification are **not built yet**, because without the engine features
 behind them they would be buttons that do nothing:
 
-Project Management, Effects, Properties, Keyframe Editor, Graph Editor, Masking, Color Grading, Export.
+Project Management, Effects, Graph Editor, Masking, Color Grading, Export.
 
 There is also **no video import, no saving of projects, no keyframes, no effects and no export** yet.
 Each of these arrives in the phase listed in the table below.

@@ -3,14 +3,16 @@
 Rule of this file: **a feature is marked "Works" only after it was implemented AND tested.** Nothing
 appears in the app's menus before it works. "Planned" means it is not built yet.
 
-## Where the app is now: Phase 2A (build 0.2.0)
+## Where the app is now: Phase 3A (build 0.3.0)
 
 | Area | Status |
 |---|---|
 | Native engine, GPU preview, playback clock | Works (Phase 1, built in CI, GPU test on software OpenGL ES) |
 | Import **photos** from the gallery (several at once), EXIF rotation, up to 2048 px | Works (decoding code runs on the phone; the picture upload and drawing are tested on software OpenGL ES) |
 | Several layers (up to 6 tracks), bottom to top | Works (tested: order, opacity blending) |
-| Per-clip opacity, position X/Y, scale, rotation (live sliders, Reset) | Works (pixel-tested on software OpenGL ES, also for a 4K project) |
+| Per-clip opacity, position X/Y, scale (also Width / Height separately), rotation (Turns + Degrees), Pivot X/Y: live sliders, Reset | Works (pixel-tested on software OpenGL ES, also for a 4K project) |
+| **Keyframes (Phase 3A)**: stopwatch on/off per property, diamond = key at the playhead, previous/next key, slider auto-keys while animated, easing per segment (Linear, Ease, Ease in, Ease out, Hold), key diamonds drawn on the selected clip, keys follow split / trim / duplicate / undo | Works in tests: engine maths (native tests), editing rules (43 unit tests), Kotlin ↔ C++ identical values (1280 random cases), 94 pixel checks on software OpenGL ES, real model → real engine through JNI. **The touch screens (panel, diamonds) have not been tried on a real phone yet** |
+| **Pivot** (centre of rotation and scale, 0..1 across the picture) | Works (pixel-tested: a picture rotated 90° around its top-left corner swings exactly as expected) |
 | Select clip, move (also between layers), trim both ends, split at playhead, duplicate, delete | Works (editing rules unit-tested, 27 tests) |
 | Undo / redo (one slider drag = one step) | Works (unit-tested) |
 | Timeline: ruler, pinch zoom, pan, snapping, thumbnails | Written; touch behaviour must be checked on a real phone |
@@ -26,12 +28,16 @@ app prints a device report (Settings → Copy device report) so problems can be 
 | Phase | Content | Status |
 |---|---|---|
 | 1 | Engine, preview, clock, app shell | Done |
-| 2A | Photos, layers, clip transform, editing tools, undo/redo | This build |
-| 2B | Video decoding (MediaCodec → GPU texture), project saving, speed | Next |
-| 3 | Keyframes + easing for every property, graph editor, transitions between clips | Planned |
-| 4 | Effect engine: stack per clip, ping-pong render targets, data-driven shaders with auto-generated controls, enable/disable/reorder/remove, effect keyframes | Planned |
-| 5 | S_Shake and one-tap automatic Motion Blur (temporal sampling) | Planned |
-| 6 | Remaining effect batches, text, masks, audio, export (MediaCodec encoder) | Planned |
+| 2A | Photos, layers, clip transform, editing tools, undo/redo | Done (confirmed on the owner's phone) |
+| 2B | Video decoding (MediaCodec → GPU texture), project saving, speed | Planned |
+| 3A | **Node-Video-style properties**: Position, Scale, Pivot, Rotation (turns × degrees), Opacity, each with a stopwatch (keyframes) and easing | This build (needs a check on a real phone) |
+| 3B | Scale link toggle, graph editor for easing curves, More…: Link To, Border (Clamp/Extend/Mirror); transitions between clips | Planned |
+| 4 | Effect engine: stack per layer, ping-pong render targets, data-driven shaders with auto-generated controls, enable/disable/reorder/remove, effect keyframes, **Asset Store grid with live thumbnails** (tabs Lighten, Blur, Distort, Nature, Displacement, Glitch, Stylize, RGB), first batch of class A effects | Planned |
+| 5 | Per-layer **Motion Blur** section (Enable / Dispersion / Amount, one tap, samples the real transform at sub-frame times) and Shake (New/Old) | Planned |
+| 6 | Remaining effect batches (CC colour tools, masks, time effects, class B/C), text, audio, export (MediaCodec encoder) | Planned |
+
+The detailed catalogue seen in the owner's Node Video 8.9.2 recording is in
+`docs/NODE_VIDEO_REFERENCE.md`; it replaces the earlier guess list below wherever they differ.
 
 ## Effects requested (from the Node Video screenshots) – none implemented yet
 
@@ -74,7 +80,10 @@ Numbers (A), Particular (C, particle system), Scribble (C), Shatter (C), Stroke 
 **Effects → Shake**: Shake (A), Twitch (A).
 
 **Not seen in the screenshots, contents unknown**: Color, Light, Texture, Channel, Transition, Time,
-Controls. Screenshots of those tabs are needed before they can be planned.
+Controls. These tabs belong to the other app version in the first screenshots. The recording of
+Node Video 8.9.2 (see `docs/NODE_VIDEO_REFERENCE.md`) uses different tabs (Lighten, Blur, Distort,
+Nature, Displacement, Glitch, Stylize, 3D, RGB) and is now the reference for the effect menu. Not
+shown in the recording: the controls of each single effect, and the AI / Fill / Audio Effect menus.
 
 ## S_Shake and Motion Blur (Phases 3 and 5)
 

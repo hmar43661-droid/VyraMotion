@@ -17,9 +17,80 @@ data class MediaItem(
 )
 
 /**
- * The look of one clip. Units match the native renderer exactly:
+ * One animatable number of a clip. [token] is the name used in the engine text (see channelToken in
+ * timeline/timeline.cpp). The units match the native renderer exactly.
+ */
+enum class Channel(val token: String, val min: Float, val max: Float, val default: Float) {
+    /** 0..1 */
+    OPACITY("opacity", 0f, 1f, 1f),
+
+    /** Composition pixels from the centre, +x right. */
+    POS_X("x", -20000f, 20000f, 0f),
+
+    /** Composition pixels from the centre, +y DOWN. */
+    POS_Y("y", -20000f, 20000f, 0f),
+
+    /** Percent of the "fit inside the composition" size. */
+    SCALE_X("sx", 0f, 1000f, 100f),
+    SCALE_Y("sy", 0f, 1000f, 100f),
+
+    /** Degrees clockwise. More than 360 means several turns. */
+    ROTATION("rot", -3600f, 3600f, 0f),
+
+    /** Centre of rotation and scaling inside the picture: 0..1 from the top-left, 0.5 = centre. */
+    PIVOT_X("px", -10f, 10f, 0.5f),
+    PIVOT_Y("py", -10f, 10f, 0.5f);
+
+    fun clamp(value: Float): Float = if (value.isNaN()) default else value.coerceIn(min, max)
+}
+
+/** How a value travels from one keyframe to the NEXT one (same curves as easeCurve in timeline.cpp). */
+enum class Interp(val token: String) {
+    LINEAR("lin"),
+    HOLD("hold"),
+    EASE("ease"),
+    EASE_IN("in"),
+    EASE_OUT("out");
+
+    /** Shape of one segment, 0..1 -> 0..1. HOLD is handled by the caller (the value does not move). */
+    fun curve(t: Double): Double {
+        val x = t.coerceIn(0.0, 1.0)
+        return when (this) {
+            EASE -> x * x * (3.0 - 2.0 * x)
+            EASE_IN -> x * x
+            EASE_OUT -> 1.0 - (1.0 - x) * (1.0 - x)
+            LINEAR, HOLD -> x
+        }
+    }
+}
+
+/** A value at a moment. [frame] counts timeline frames since the CLIP started, so keys move with the clip. */
+data class Keyframe(val frame: Long, val value: Float, val interp: Interp = Interp.LINEAR)
+
+/**
+ * The value of an animated property at [frame] (may be fractional). [keys] must be sorted with one key
+ * per frame and not empty. Before the first key the first value holds, after the last key the last.
+ * Must give the same numbers as valueAtKeys in timeline.cpp.
+ */
+fun interpolateKeys(keys: List<Keyframe>, frame: Double): Float {
+    val first = keys.first()
+    val last = keys.last()
+    if (frame <= first.frame.toDouble()) return first.value
+    if (frame >= last.frame.toDouble()) return last.value
+    var i = 0
+    while (i + 1 < keys.size && keys[i + 1].frame.toDouble() <= frame) i++  // keys[i] is the last key at or before frame
+    val a = keys[i]
+    val b = keys[i + 1]
+    if (a.interp == Interp.HOLD) return a.value
+    val t = (frame - a.frame.toDouble()) / (b.frame - a.frame).toDouble()
+    return (a.value + (b.value - a.value) * a.interp.curve(t)).toFloat()
+}
+
+/**
+ * The look of one clip when nothing is animated. Units match the native renderer exactly:
  * opacity 0..1, position in composition pixels from the centre (+x right, +y DOWN),
- * scale in percent of the "fit inside the composition" size, rotation in degrees clockwise.
+ * scale in percent of the "fit inside the composition" size, rotation in degrees clockwise,
+ * pivot 0..1 across the picture.
  */
 data class ClipProps(
     val opacity: Float = 1f,
@@ -27,8 +98,32 @@ data class ClipProps(
     val posY: Float = 0f,
     val scaleX: Float = 100f,
     val scaleY: Float = 100f,
-    val rotation: Float = 0f
-)
+    val rotation: Float = 0f,
+    val pivotX: Float = 0.5f,
+    val pivotY: Float = 0.5f
+) {
+    operator fun get(channel: Channel): Float = when (channel) {
+        Channel.OPACITY -> opacity
+        Channel.POS_X -> posX
+        Channel.POS_Y -> posY
+        Channel.SCALE_X -> scaleX
+        Channel.SCALE_Y -> scaleY
+        Channel.ROTATION -> rotation
+        Channel.PIVOT_X -> pivotX
+        Channel.PIVOT_Y -> pivotY
+    }
+
+    fun with(channel: Channel, value: Float): ClipProps = when (channel) {
+        Channel.OPACITY -> copy(opacity = value)
+        Channel.POS_X -> copy(posX = value)
+        Channel.POS_Y -> copy(posY = value)
+        Channel.SCALE_X -> copy(scaleX = value)
+        Channel.SCALE_Y -> copy(scaleY = value)
+        Channel.ROTATION -> copy(rotation = value)
+        Channel.PIVOT_X -> copy(pivotX = value)
+        Channel.PIVOT_Y -> copy(pivotY = value)
+    }
+}
 
 data class Clip(
     val id: Int,
@@ -40,9 +135,35 @@ data class Clip(
     /** Where in the source file this clip starts playing (microseconds). Only matters for video. */
     val srcInUs: Long = 0L,
     val speed: Float = 1f,
-    val props: ClipProps = ClipProps()
+    /** The plain values, used for every property that has no keyframes. */
+    val props: ClipProps = ClipProps(),
+    /** Keyframes per property, each list sorted by frame with one key per frame. Empty = not animated. */
+    val keys: Map<Channel, List<Keyframe>> = emptyMap()
 ) {
     val endFrame: Long get() = startFrame + durationFrames
+
+    fun keysOf(channel: Channel): List<Keyframe> = keys[channel] ?: emptyList()
+
+    fun isAnimated(channel: Channel): Boolean = !keys[channel].isNullOrEmpty()
+
+    /** The value of [channel] [localFrame] frames after the clip started (keyframes applied). */
+    fun valueAt(channel: Channel, localFrame: Double): Float {
+        val list = keys[channel]
+        return if (list.isNullOrEmpty()) props[channel] else interpolateKeys(list, localFrame)
+    }
+
+    /** Every property at [localFrame]. */
+    fun propsAt(localFrame: Double): ClipProps {
+        var p = props
+        for (channel in Channel.values()) {
+            if (isAnimated(channel)) p = p.with(channel, valueAt(channel, localFrame))
+        }
+        return p
+    }
+
+    /** Frames (since the clip started) that carry a keyframe of any of [channels], sorted, without repeats. */
+    fun keyFrames(channels: Collection<Channel>): List<Long> =
+        channels.flatMap { c -> keysOf(c).map { it.frame } }.distinct().sorted()
 }
 
 /**
@@ -151,12 +272,14 @@ class TimelineModel(val fpsNum: Int, val fpsDen: Int = 1) {
         if (frame <= clip.startFrame || frame >= clip.endFrame) return null
         checkpoint()
         val leftLen = frame - clip.startFrame
-        val left = clip.copy(durationFrames = leftLen)
+        val (leftKeys, rightKeys) = splitKeys(clip.keys, leftLen)
+        val left = clip.copy(durationFrames = leftLen, keys = leftKeys)
         val right = clip.copy(
             id = nextClipId++,
             startFrame = frame,
             durationFrames = clip.durationFrames - leftLen,
-            srcInUs = clip.srcInUs + framesToSourceUs(leftLen, clip.speed)
+            srcInUs = clip.srcInUs + framesToSourceUs(leftLen, clip.speed),
+            keys = rightKeys
         )
         clipList = (clipList.filter { it.id != clipId } + left + right).sortedWith(ORDER)
         revision++
@@ -254,7 +377,9 @@ class TimelineModel(val fpsNum: Int, val fpsDen: Int = 1) {
         checkpoint()
         val delta = applied - clip.startFrame
         val srcIn = if (isVideo(clip)) maxOf(0L, clip.srcInUs + framesToSourceUs(delta, clip.speed)) else clip.srcInUs
-        replace(clip.copy(startFrame = applied, durationFrames = clip.endFrame - applied, srcInUs = srcIn))
+        // key frames are counted from the clip start, so they shift the other way to stay on the same moments
+        val shifted = clip.keys.mapValues { (_, list) -> list.map { it.copy(frame = it.frame - delta) } }
+        replace(clip.copy(startFrame = applied, durationFrames = clip.endFrame - applied, srcInUs = srcIn, keys = shifted))
         return applied
     }
 
@@ -285,6 +410,171 @@ class TimelineModel(val fpsNum: Int, val fpsDen: Int = 1) {
     /** Starts an undo step for a gesture that then applies live changes. Safe to call repeatedly per gesture only once. */
     fun beginGesture() = checkpoint()
 
+    // ------------------------------------------------------------------------------ keyframes
+
+    /**
+     * Writes [value] into [channel] of the clip at [localFrame] (frames since the clip started).
+     *  - If the property is animated, this sets (or creates) the keyframe at that frame: the slider
+     *    "auto-keys" while the stopwatch is on. It is refused (false) when [localFrame] is outside the clip.
+     *  - If it is not animated, this changes the plain value and [localFrame] is ignored.
+     * Pass `checkpoint = true` for a single change and false for the live updates of a drag that was
+     * started with [beginGesture].
+     */
+    fun setChannelValue(clipId: Int, channel: Channel, localFrame: Long, value: Float, checkpoint: Boolean): Boolean {
+        val clip = clipById(clipId) ?: return false
+        val v = channel.clamp(value)
+        if (!clip.isAnimated(channel)) {
+            if (clip.props[channel] == v) return true
+            if (checkpoint) checkpoint()
+            replace(clip.copy(props = clip.props.with(channel, v)))
+            return true
+        }
+        if (localFrame < 0L || localFrame >= clip.durationFrames) return false
+        val list = clip.keysOf(channel)
+        val existing = list.firstOrNull { it.frame == localFrame }
+        if (existing != null && existing.value == v) return true
+        if (checkpoint) checkpoint()
+        replace(clip.copy(keys = clip.keys + (channel to withKey(list, localFrame, v, null))))
+        return true
+    }
+
+    /** Sets the interpolation of the key at or just before [localFrame] (the segment that starts there). */
+    fun setInterp(clipId: Int, channel: Channel, localFrame: Long, interp: Interp): Boolean =
+        setInterp(clipId, listOf(channel), localFrame, interp)
+
+    /** Same for several channels at once (one undo step). False if none of them has a key at or before [localFrame]. */
+    fun setInterp(clipId: Int, channels: Collection<Channel>, localFrame: Long, interp: Interp): Boolean {
+        val clip = clipById(clipId) ?: return false
+        var keys = clip.keys
+        var changed = false
+        var applicable = false
+        for (channel in channels) {
+            val list = clip.keysOf(channel)
+            val key = list.lastOrNull { it.frame <= localFrame } ?: continue
+            applicable = true
+            if (key.interp == interp) continue
+            changed = true
+            keys = keys + (channel to list.map { if (it.frame == key.frame) it.copy(interp = interp) else it })
+        }
+        if (changed) {
+            checkpoint()
+            replace(clip.copy(keys = keys))
+        }
+        return applicable
+    }
+
+    /**
+     * Turns the stopwatch on: every channel in [channels] that has no keyframes gets one at [localFrame]
+     * holding its current value. One undo step. False if nothing changed (outside the clip, or all animated).
+     */
+    fun startAnimation(clipId: Int, channels: Collection<Channel>, localFrame: Long): Boolean {
+        val clip = clipById(clipId) ?: return false
+        if (localFrame < 0L || localFrame >= clip.durationFrames) return false
+        val todo = channels.filter { !clip.isAnimated(it) }
+        if (todo.isEmpty()) return false
+        checkpoint()
+        var keys = clip.keys
+        for (c in todo) keys = keys + (c to listOf(Keyframe(localFrame, clip.props[c])))
+        replace(clip.copy(keys = keys))
+        return true
+    }
+
+    /**
+     * Turns the stopwatch off: removes all keyframes of [channels]; each keeps the value it has at
+     * [localFrame] as its plain value (so the picture does not jump). One undo step.
+     */
+    fun stopAnimation(clipId: Int, channels: Collection<Channel>, localFrame: Long): Boolean {
+        val clip = clipById(clipId) ?: return false
+        val todo = channels.filter { clip.isAnimated(it) }
+        if (todo.isEmpty()) return false
+        checkpoint()
+        var props = clip.props
+        for (c in todo) props = props.with(c, clip.valueAt(c, localFrame.toDouble()))
+        replace(clip.copy(props = props, keys = clip.keys - todo.toSet()))
+        return true
+    }
+
+    /**
+     * The diamond button: adds a keyframe at [localFrame] on every channel in [channels] (value = what the
+     * property shows there), or removes them if all of them already have one. Refused outside the clip.
+     * Returns true if the model changed.
+     */
+    fun toggleKey(clipId: Int, channels: Collection<Channel>, localFrame: Long): Boolean {
+        val clip = clipById(clipId) ?: return false
+        if (localFrame < 0L || localFrame >= clip.durationFrames) return false
+        val allHaveKey = channels.all { c -> clip.keysOf(c).any { it.frame == localFrame } }
+        checkpoint()
+        var keys = clip.keys
+        for (c in channels) {
+            val list = clip.keysOf(c)
+            val next = if (allHaveKey) {
+                list.filter { it.frame != localFrame }
+            } else if (list.any { it.frame == localFrame }) {
+                list
+            } else {
+                withKey(list, localFrame, clip.valueAt(c, localFrame.toDouble()), null)
+            }
+            keys = if (next.isEmpty()) keys - c else keys + (c to next)
+        }
+        // removing the LAST key of a property would silently drop the animation: bake its value instead
+        var props = clip.props
+        if (allHaveKey) {
+            for (c in channels) {
+                if (clip.isAnimated(c) && c !in keys) props = props.with(c, clip.valueAt(c, localFrame.toDouble()))
+            }
+        }
+        replace(clip.copy(props = props, keys = keys))
+        return true
+    }
+
+    /** Puts [channels] back to their defaults: no keyframes, default value. One undo step. */
+    fun resetChannels(clipId: Int, channels: Collection<Channel>): Boolean {
+        val clip = clipById(clipId) ?: return false
+        var props = clip.props
+        for (c in channels) props = props.with(c, c.default)
+        val keys = clip.keys - channels.toSet()
+        if (props == clip.props && keys == clip.keys) return true
+        checkpoint()
+        replace(clip.copy(props = props, keys = keys))
+        return true
+    }
+
+    /** The keyframe frame (since the clip started) before [localFrame] on any of [channels], or null. */
+    fun previousKeyFrame(clipId: Int, channels: Collection<Channel>, localFrame: Long): Long? =
+        clipById(clipId)?.keyFrames(channels)?.lastOrNull { it < localFrame }
+
+    /** The keyframe frame after [localFrame] on any of [channels], or null. */
+    fun nextKeyFrame(clipId: Int, channels: Collection<Channel>, localFrame: Long): Long? =
+        clipById(clipId)?.keyFrames(channels)?.firstOrNull { it > localFrame }
+
+    /** Adds or replaces the key at [frame]; a NEW key between two others inherits the interpolation of the one before. */
+    private fun withKey(list: List<Keyframe>, frame: Long, value: Float, interp: Interp?): List<Keyframe> {
+        val existing = list.firstOrNull { it.frame == frame }
+        val chosen = interp ?: existing?.interp ?: list.lastOrNull { it.frame < frame }?.interp ?: Interp.LINEAR
+        return (list.filter { it.frame != frame } + Keyframe(frame, value, chosen)).sortedBy { it.frame }
+    }
+
+    /**
+     * Cuts keyframes where a clip is split [cut] frames after its start. Both halves get a key at the cut
+     * holding the value there, so the animation is continuous across it. Linear and hold segments are
+     * exact; an eased segment that crosses the cut keeps its end values but is re-eased on each side.
+     */
+    private fun splitKeys(
+        keys: Map<Channel, List<Keyframe>>, cut: Long
+    ): Pair<Map<Channel, List<Keyframe>>, Map<Channel, List<Keyframe>>> {
+        val left = LinkedHashMap<Channel, List<Keyframe>>()
+        val right = LinkedHashMap<Channel, List<Keyframe>>()
+        for ((channel, list) in keys) {
+            if (list.isEmpty()) continue
+            val atCut = interpolateKeys(list, cut.toDouble())
+            val rightInterp = list.lastOrNull { it.frame <= cut }?.interp ?: Interp.LINEAR
+            left[channel] = list.filter { it.frame < cut } + Keyframe(cut, atCut, Interp.LINEAR)
+            right[channel] = listOf(Keyframe(0L, atCut, rightInterp)) +
+                list.filter { it.frame > cut }.map { it.copy(frame = it.frame - cut) }
+        }
+        return left to right
+    }
+
     // ------------------------------------------------------------------------------ undo / redo
 
     fun undo(): Boolean {
@@ -304,11 +594,12 @@ class TimelineModel(val fpsNum: Int, val fpsDen: Int = 1) {
     // ------------------------------------------------------------------------------ serialisation
 
     /**
-     * The text the native engine parses (format "VYRA-TL 1", see timeline/timeline.h): one `M` line
-     * per media item and one `C` line per clip, `key=value` pairs, numbers always with a dot.
+     * The text the native engine parses (format "VYRA-TL 2", see timeline/timeline.h): one `M` line per
+     * media item, one `C` line per clip and one `K` line per keyframe, `key=value` pairs, numbers always
+     * with a dot.
      */
     fun serialize(): String {
-        val sb = StringBuilder("VYRA-TL 1\n")
+        val sb = StringBuilder("VYRA-TL 2\n")
         for (m in mediaMap.values) {
             sb.append("M id=").append(m.id)
                 .append(" type=").append(m.kind.token)
@@ -331,7 +622,19 @@ class TimelineModel(val fpsNum: Int, val fpsDen: Int = 1) {
                 .append(" sx=").append(num(c.props.scaleX))
                 .append(" sy=").append(num(c.props.scaleY))
                 .append(" rot=").append(num(c.props.rotation))
+                .append(" px=").append(num(c.props.pivotX))
+                .append(" py=").append(num(c.props.pivotY))
                 .append('\n')
+            for (channel in Channel.values()) {
+                for (k in c.keysOf(channel)) {
+                    sb.append("K clip=").append(c.id)
+                        .append(" ch=").append(channel.token)
+                        .append(" f=").append(k.frame)
+                        .append(" v=").append(num(k.value))
+                        .append(" i=").append(k.interp.token)
+                        .append('\n')
+                }
+            }
         }
         return sb.toString()
     }
@@ -376,7 +679,9 @@ class TimelineModel(val fpsNum: Int, val fpsDen: Int = 1) {
         posY = posY.coerceIn(-POS_LIMIT, POS_LIMIT),
         scaleX = scaleX.coerceIn(0f, SCALE_LIMIT),
         scaleY = scaleY.coerceIn(0f, SCALE_LIMIT),
-        rotation = rotation.coerceIn(-ROTATION_LIMIT, ROTATION_LIMIT)
+        rotation = rotation.coerceIn(-ROTATION_LIMIT, ROTATION_LIMIT),
+        pivotX = Channel.PIVOT_X.clamp(pivotX),
+        pivotY = Channel.PIVOT_Y.clamp(pivotY)
     )
 
     companion object {
