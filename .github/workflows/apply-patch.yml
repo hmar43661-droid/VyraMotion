@@ -1,12 +1,13 @@
 name: Apply patch
 
-# Upload a file called patch.zip to the main branch (GitHub website > Add file > Upload files).
+# Upload a zip whose name starts with "patch" and ends with ".zip" (patch.zip, patch (1).zip, patch-phase3a.zip ...)
+# to the main branch (GitHub website > Add file > Upload files).
 # This workflow unpacks it into the project, deletes the zip, commits, and starts the APK build.
 
 on:
   push:
     branches: [ main ]
-    paths: [ 'patch.zip' ]
+    paths: [ 'patch*.zip' ]
   workflow_dispatch:
 
 permissions:
@@ -23,59 +24,71 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply patch.zip
+      - name: Apply the patch zip(s)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ ! -f patch.zip ]; then echo "No patch.zip here - nothing to do."; exit 0; fi
+          shopt -s nullglob
+          zips=(patch*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "No patch zip here - nothing to do."; exit 0; fi
 
           python3 - <<'PY'
-          import os, sys, zipfile
+          import glob, os, sys, zipfile
+
+          def is_patch_zip(name):
+              return name.startswith('patch') and name.endswith('.zip')
 
           def bad(name):
               parts = name.replace('\\', '/').split('/')
               return (name.startswith('/') or ':' in parts[0] or '..' in parts or '' in parts[:-1]
-                      or parts[0] in ('.git', '.github') or name in ('patch.zip', 'PATCH_DELETE.txt'))
+                      or parts[0] in ('.git', '.github') or name == 'PATCH_DELETE.txt'
+                      or ('/' not in name and is_patch_zip(name)))
 
-          zf = zipfile.ZipFile('patch.zip')
-          infos = [i for i in zf.infolist() if not i.is_dir()]
-          if sum(i.file_size for i in infos) > 100 * 1024 * 1024:
-              sys.exit('patch is too big')
-          delete_list = []
-          for i in infos:
-              if i.filename == 'PATCH_DELETE.txt':
-                  delete_list = [l.strip() for l in zf.read(i).decode('utf-8').splitlines()
-                                 if l.strip() and not l.startswith('#')]
-              elif bad(i.filename):
-                  sys.exit('refusing unsafe or protected path in patch: ' + i.filename)
-          for name in delete_list:
-              if bad(name):
-                  sys.exit('refusing to delete: ' + name)
-          written = 0
-          for i in infos:
-              if i.filename == 'PATCH_DELETE.txt':
-                  continue
-              os.makedirs(os.path.dirname(i.filename) or '.', exist_ok=True)
-              with zf.open(i) as src, open(i.filename, 'wb') as dst:
-                  dst.write(src.read())
-              written += 1
-          removed = 0
-          for name in delete_list:
-              if os.path.isfile(name):
-                  os.remove(name)
-                  removed += 1
-          print('patch applied: %d file(s) written, %d removed' % (written, removed))
+          zips = sorted(n for n in glob.glob('patch*.zip') if os.path.isfile(n))
+          if not zips:
+              print('No patch zip here - nothing to do.')
+              sys.exit(0)
+
+          for zip_name in zips:
+              zf = zipfile.ZipFile(zip_name)
+              infos = [i for i in zf.infolist() if not i.is_dir()]
+              if sum(i.file_size for i in infos) > 100 * 1024 * 1024:
+                  sys.exit(zip_name + ': patch is too big')
+              delete_list = []
+              for i in infos:
+                  if i.filename == 'PATCH_DELETE.txt':
+                      delete_list = [l.strip() for l in zf.read(i).decode('utf-8').splitlines()
+                                     if l.strip() and not l.startswith('#')]
+                  elif bad(i.filename):
+                      sys.exit(zip_name + ': refusing unsafe or protected path in patch: ' + i.filename)
+              for name in delete_list:
+                  if bad(name):
+                      sys.exit(zip_name + ': refusing to delete: ' + name)
+              written = 0
+              for i in infos:
+                  if i.filename == 'PATCH_DELETE.txt':
+                      continue
+                  os.makedirs(os.path.dirname(i.filename) or '.', exist_ok=True)
+                  with zf.open(i) as src, open(i.filename, 'wb') as dst:
+                      dst.write(src.read())
+                  written += 1
+              removed = 0
+              for name in delete_list:
+                  if os.path.isfile(name):
+                      os.remove(name)
+                      removed += 1
+              print('%s applied: %d file(s) written, %d removed' % (zip_name, written, removed))
           PY
 
-          rm -f patch.zip
+          rm -f patch*.zip
           git config user.name "vyra-patch"
           git config user.email "vyra-patch@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
             echo "Nothing changed."
           else
-            git commit -m "Apply patch.zip"
+            git commit -m "Apply patch zip"
             git push
           fi
           # Pushes made with the built-in token do not start other workflows, so start the build by hand.
