@@ -23,11 +23,11 @@
     <string name="status_gl_failed">OpenGL ES 3 is not available on this device, so the preview cannot run.</string>
     <string name="roadmap_title">Build progress</string>
     <string name="roadmap_p1">✓ Phase 1 · Foundation: native engine, GPU preview, playback clock, app shell</string>
-    <string name="roadmap_p2">● Phase 2 · Editing (this build: photo import, layers, move/scale/rotate/opacity, split, duplicate, delete, trim, undo/redo). Next: video import and saving projects</string>
-    <string name="roadmap_p3">● Phase 3 · Animation (this build: keyframes with stopwatch and diamond, easing, pivot, rotation in turns). Next: graph editor, transitions</string>
-    <string name="roadmap_p4">○ Phase 4 · Effects: GPU effects engine, effect stacking, colour grading</string>
-    <string name="roadmap_p5">○ Phase 5 · Advanced tools: masking, text, audio, transitions</string>
-    <string name="roadmap_p6">○ Phase 6 · Finalization: export, optimization, full testing</string>
+    <string name="roadmap_p2">● Phase 2 · Editing (this build: photo import, layers, split, duplicate, delete, trim, undo/redo). Next: video import and saving projects</string>
+    <string name="roadmap_p3">✓ Phase 3A · Animation: keyframes with stopwatch and diamond, easing, pivot, rotation in turns. Next: graph editor, transitions</string>
+    <string name="roadmap_p4">● Phase 4 · New editor: tile panel, Move &amp; Transform, keypad (this build). Next: preview gizmo, layer eye toggle · Phase 4.5: effects engine</string>
+    <string name="roadmap_p5">○ Phase 5 · AI: first steps</string>
+    <string name="roadmap_p6">○ Phase 6 · The rest: masks, text, audio, export, optimization</string>
 
     <!-- ===== New project ===== -->
     <string name="new_project_title">New Project</string>
@@ -49,7 +49,7 @@
 
     <!-- ===== Editor ===== -->
     <string name="editor_meta">%1$d × %2$d · %3$d fps</string>
-    <string name="editor_scene_note">Empty timeline · tap Add to import photos</string>
+    <string name="editor_scene_note">Empty timeline · tap + to import photos</string>
     <string name="editor_importing">Importing %1$d…</string>
     <string name="editor_import_failed">%1$d file(s) could not be opened</string>
     <string name="editor_layers_full">All %1$d layers are in use at this position</string>
@@ -57,13 +57,6 @@
     <string name="editor_timeline_error">The timeline was rejected by the engine: %1$s</string>
     <string name="editor_split_hint">Move the playhead inside the selected clip to split it</string>
     <string name="editor_move_blocked">That spot is taken by another clip on this layer</string>
-    <string name="editor_select_first">Select a clip first</string>
-    <string name="tool_add">Add</string>
-    <string name="tool_split">Split</string>
-    <string name="tool_duplicate">Duplicate</string>
-    <string name="tool_delete">Delete</string>
-    <string name="tool_undo">Undo</string>
-    <string name="tool_redo">Redo</string>
     <string name="prop_opacity">Opacity</string>
     <string name="prop_pos_x">X</string>
     <string name="prop_pos_y">Y</string>
@@ -114,4 +107,48 @@
     <string name="settings_section_about">About</string>
     <string name="settings_about">VYRA MOTION %1$s\n%2$s</string>
 
+
+    <!-- Phase 4: layer panel, Move & Transform, keypad -->
+    <string name="tile_split">Split</string>
+    <string name="tile_trim_start">Trim start</string>
+    <string name="tile_trim_end">Trim end</string>
+    <string name="tile_transform">Move &amp; Transform</string>
+    <string name="tile_opacity">Opacity</string>
+    <string name="tile_properties">Properties</string>
+    <string name="field_x">X</string>
+    <string name="field_y">Y</string>
+    <string name="field_width">Width</string>
+    <string name="field_height">Height</string>
+    <string name="field_turns">Turns</string>
+    <string name="field_degrees">Degrees</string>
+    <string name="field_pivot_x">Pivot X</string>
+    <string name="field_pivot_y">Pivot Y</string>
+    <string name="field_opacity">Opacity</string>
+    <string name="pad_hint_move">Swipe here to move the layer</string>
+    <string name="pad_hint_pivot">Swipe here to move the pivot</string>
+    <string name="ruler_hint_scale">Swipe to scale</string>
+    <string name="ruler_hint_opacity">Swipe to change opacity</string>
+    <string name="empty_title">No layer selected</string>
+    <string name="empty_hint_clips">Tap a layer on the timeline to edit it</string>
+    <string name="empty_hint_none">Add a photo to start editing</string>
+    <string name="empty_add">Add photo</string>
+    <string name="editor_trim_hint">Move the playhead inside the layer first</string>
+    <string name="panel_properties_title">Properties</string>
+    <string name="keypad_cancel">Cancel</string>
+    <string name="cd_add_media">Add a photo to the timeline</string>
+    <string name="cd_undo">Undo</string>
+    <string name="cd_redo">Redo</string>
+    <string name="cd_layer_duplicate">Duplicate this layer</string>
+    <string name="cd_layer_delete">Delete this layer</string>
+    <string name="cd_panel_back">Back</string>
+    <string name="cd_link">Keep the width and height ratio</string>
+    <string name="cd_reset_tool">Reset this tool</string>
+    <string name="cd_key_ease_tool">How the values move to the next keyframe</string>
+    <string name="cd_keypad_back">Delete the last digit</string>
+    <string name="cd_keypad_clear">Clear the number</string>
+    <string name="cd_keypad_ok">Apply the number</string>
+    <string name="cd_tool_move">Move tool</string>
+    <string name="cd_tool_scale">Scale tool</string>
+    <string name="cd_tool_rotate">Rotate tool</string>
+    <string name="cd_tool_pivot">Pivot tool</string>
 </resources>

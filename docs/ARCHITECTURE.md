@@ -1,4 +1,4 @@
-# VYRA MOTION – Architecture (Phase 1 + 2A)
+# VYRA MOTION – Architecture (Phases 1 – 4A)
 
 This document explains how the app is put together, how Kotlin and C++ talk to each other, how a
 frame gets onto the screen, and how the next phases plug in without rewriting what exists.
@@ -238,3 +238,30 @@ README lists what they did and did not prove.
   restore keys; a slider on an animated property writes a key at the playhead (refused outside the clip).
 * **UI.** `ClipEditor` (pure Kotlin, `data/ClipProperty.kt`) holds what each button does; `ClipPanel` only shows the
   model and reports presses; `TimelineView` draws one diamond per key of the selected clip.
+
+## 12. Phase 4A additions: the new editor UI
+
+No C++ changed in 4A; the engine, protocol and JNI are exactly Phase 3A. The whole phase is Kotlin + resources.
+
+* **Rule: logic in pure Kotlin, views only draw and report.** Every decision a gesture or button makes
+  lives in a class without Android imports (`data/TransformTools.kt`, `data/GestureMath.kt`, `data/TileRules.kt`)
+  so it runs in JUnit on a plain JVM. The views (`PadView`, `RulerView`, `DialView`) turn touch events into
+  pixels and call the maths; the panels (`TilePanel`, `TransformPanel`, `KeypadPanel`) show state and report
+  presses to a `Host` interface that `EditorActivity` implements.
+* **One panel at a time.** `EditorNav` (pure Kotlin) holds which panel is visible (`EMPTY`, `TILES`, `TRANSFORM`,
+  `OPACITY`, `PROPERTIES`) and the selected tool, and answers the back button (`CLOSED_PANEL`, `DESELECT`,
+  `NOTHING`). `EditorActivity.refreshControls()` shows exactly the view the nav state names, so panels cannot
+  get out of sync with the selection. Selecting nothing resets to `EMPTY`; selecting a clip opens `TILES`.
+* **Tools.** `TransformTool` says which `ClipProperty` fields a tool edits and which gesture surface it uses.
+  `ToolEditor` turns a gesture value into engine-channel changes and applies them through the same
+  `ClipEditor` rules as the Properties panel (animated property → key at the playhead, refused outside the
+  clip; ordinary property → plain value). A drag is one undo step (the step is taken lazily on the first real change).
+* **Scale link.** `scaleTo(field, value, start, linked)` keeps the width : height ratio of the properties at the
+  start of the gesture, so a long drag cannot drift; the link switch is stored in `AppPrefs.scaleLinked`.
+* **Commit path unchanged.** Every edit ends in `EditorActivity.commit()` → `VYRA-TL 2` text → `NativeEngine.setTimeline`.
+* **Tooling.** `tools/layout_preview.py` approximates an Android XML layout in a headless browser (LinearLayout,
+  FrameLayout, scroll views, styles, vector drawables) so layouts can be compared with the reference
+  videos without a phone. It is a guide, not Android: custom views are drawn as boxes.
+* **Phase 4B will add** (not built): a gizmo view over the preview, a per-track `hidden` flag (model → a new
+  protocol line → compositor skip), and richer timeline track headers.
+

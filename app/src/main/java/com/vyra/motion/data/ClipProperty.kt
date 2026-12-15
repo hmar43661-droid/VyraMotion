@@ -97,7 +97,7 @@ enum class ClipProperty(val channels: List<Channel>) {
 }
 
 /** The order the "easing" button cycles through. */
-private val INTERP_CYCLE = listOf(Interp.LINEAR, Interp.EASE, Interp.EASE_IN, Interp.EASE_OUT, Interp.HOLD)
+internal val INTERP_CYCLE = listOf(Interp.LINEAR, Interp.EASE, Interp.EASE_IN, Interp.EASE_OUT, Interp.HOLD)
 
 /**
  * What the buttons of the property strip do to the model. Frames given here are TIMELINE frames (the

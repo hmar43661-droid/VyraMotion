@@ -138,13 +138,7 @@ class ClipPanel(
         ClipProperty.PIVOT_Y -> R.string.prop_pivot_y
     }
 
-    private fun easeLabel(interp: Interp): Int = when (interp) {
-        Interp.LINEAR -> R.string.ease_linear
-        Interp.EASE -> R.string.ease_smooth
-        Interp.EASE_IN -> R.string.ease_in
-        Interp.EASE_OUT -> R.string.ease_out
-        Interp.HOLD -> R.string.ease_hold
-    }
+    private fun easeLabel(interp: Interp): Int = easeLabelRes(interp)
 
     private fun configureSlider() {
         seek.max = property.max(projectWidth, projectHeight) - property.min(projectWidth, projectHeight)

@@ -3,7 +3,7 @@
 Professional video editing and motion graphics for Android. The picture is produced by a native
 **C++ engine (OpenGL ES 3)**; Kotlin only provides the Android screens around it.
 
-**Current state: Phase 3A – photo editing with keyframe animation.** The full list of what works, what is planned, and the
+**Current state: Phase 4A – photo editing with keyframe animation and the new Alight-Motion-style editor panels.** The full list of what works, what is planned, and the
 requested effect catalogue with honest status is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
@@ -19,7 +19,9 @@ requested effect catalogue with honest status is in [docs/ROADMAP.md](docs/ROADM
 | Editor | Live preview, timecode, play / pause, ±1 frame, loop toggle, frame-rate overlay |
 | Photo import | Several photos at once from the gallery, EXIF rotation applied, stored on the GPU (max 2048 px) |
 | Timeline | Up to 6 layers, select / move / trim, split at the playhead, duplicate, delete, undo / redo, pinch zoom, snapping |
-| Clip properties | Opacity, position X/Y, scale / width / height, rotation (turns × degrees), pivot X/Y: live sliders, Reset |
+| Bottom tile panel (4A) | Split · Trim start · Trim end · Move & Transform · Opacity · Properties, for the selected layer |
+| Move & Transform (4A) | Touchpad (move, pivot), ruler (scale with link toggle, opacity), dial (rotation), numeric keypad on tapping a value, stopwatch / diamond / easing column |
+| Clip properties | Opacity, position X/Y, scale / width / height, rotation (turns × degrees), pivot X/Y: live sliders, Reset (the *Properties* tile) |
 | Keyframes | Stopwatch, diamond, previous / next key, easing per segment, keys shown on the timeline, undo-able |
 | Settings | Two real switches (show stats, loop playback) and a copyable device report |
 
@@ -30,17 +32,18 @@ behind them they would be buttons that do nothing:
 
 Project Management, Effects, Graph Editor, Masking, Color Grading, Export.
 
-There is also **no video import, no saving of projects, no keyframes, no effects and no export** yet.
+There is also **no video import, no saving of projects, no effects and no export** yet.
 Each of these arrives in the phase listed in the table below.
 
 | Phase | Content |
 |---|---|
 | 1 Foundation | Engine core, render loop, JNI bridge, app shell, build + CI |
 | 2 Editing | 2A (this build): photos, layers, transform, trim / split / duplicate, undo. 2B: video decode, project save + Project Management screen |
-| 3 Animation | Transforms, keyframes, Keyframe Editor, Graph Editor (curves), Properties panel |
-| 4 Effects | GPU effect passes (glow, blur, shake, colour correction…), Effects panel, Color Grading |
-| 5 Advanced tools | Masking, text, audio, transitions |
-| 6 Finalization | Export (MediaCodec), optimisation, release build |
+| 3 Animation | 3A (done): keyframes, easing, pivot, Properties panel. 3B: Graph Editor (curves) |
+| 4A / 4B New editor UI | 4A (this build): tile panel, Move & Transform, Opacity, keypad. 4B: preview gizmo, layer eye toggle, track headers |
+| 4.5 Effects | GPU effect engine, effect stack, Effects browser, Motion Blur, Shake |
+| 5 AI | First AI features (scope to be agreed) |
+| 6 The rest | Masking, text, audio, time effects, export (MediaCodec), optimisation, release build |
 
 ---
 
@@ -95,12 +98,12 @@ VyraMotion/
 │     │  └─ jni/jni_bridge.cpp           the ONLY file that knows about Java/Kotlin
 │     ├─ java/com/vyra/motion/
 │     │  ├─ engine/                      NativeEngine, NativeInfo (JNI), DeviceInfo
-│     │  ├─ data/                        ProjectSpec, AppPrefs
-│     │  └─ ui/                          Home, NewProject, Editor, Settings + views/ (ChipRow, TimelineView)
+│     │  ├─ data/                        ProjectSpec, AppPrefs, TimelineModel, ClipProperty, TransformTools, GestureMath, TileRules
+│     │  └─ ui/                          Home, NewProject, Editor, Settings; panels (Tile, Transform, Keypad, Clip); views/ (Timeline, Pad, Ruler, Dial, ChipRow)
 │     └─ res/                            layouts, colours, theme, vector icons, logo
 ├─ native-tests/                         C++ unit tests that run on a normal computer
-├─ tools/                                check_jni.py, check_resources.py
-└─ docs/ARCHITECTURE.md                  how it all fits together
+├─ tools/                                check_jni.py, check_resources.py, layout_preview.py
+└─ docs/                                 ARCHITECTURE.md, ROADMAP.md, UI_REFERENCE.md, NODE_VIDEO_REFERENCE.md
 ```
 
 ## Rules to keep it buildable

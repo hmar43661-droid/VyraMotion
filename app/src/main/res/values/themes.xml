@@ -105,4 +105,45 @@
         <item name="android:tint">@color/vyra_text</item>
     </style>
 
+    <!-- Small icon button inside a panel (back, stopwatch, diamond ...): lit when selected, faint when disabled. -->
+    <style name="Widget.Vyra.IconButton.Panel">
+        <item name="android:tint">@color/tool_icon</item>
+    </style>
+
+    <!-- A tool button in the right column of the Move & Transform screen. -->
+    <style name="Widget.Vyra.IconButton.Tool">
+        <item name="android:padding">9dp</item>
+        <item name="android:background">@drawable/bg_tool</item>
+        <item name="android:tint">@color/tool_icon</item>
+    </style>
+
+    <!-- A key of the number keypad. -->
+    <style name="Widget.Vyra.Key">
+        <item name="android:background">@drawable/bg_key</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/vyra_text</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- A tile of the layer panel. -->
+    <style name="Widget.Vyra.Tile">
+        <item name="android:background">@drawable/bg_tile</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- A number box of the Move & Transform screen. -->
+    <style name="Widget.Vyra.Field">
+        <item name="android:background">@drawable/bg_field</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
 </resources>

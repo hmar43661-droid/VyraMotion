@@ -3,22 +3,28 @@
 Rule of this file: **a feature is marked "Works" only after it was implemented AND tested.** Nothing
 appears in the app's menus before it works. "Planned" means it is not built yet.
 
-## Where the app is now: Phase 3A (build 0.3.0)
+## Where the app is now: Phase 4A (build 0.4.0)
+
+Phase 4 is the new editor look, merging the owner's two reference apps (Alight Motion + Node Video);
+see `docs/UI_REFERENCE.md`. Phase 4A is the first half: the bottom tile panel, Move & Transform with
+touch tools, Opacity, the keypad, undo/redo in the transport row and the "+" button.
 
 | Area | Status |
 |---|---|
 | Native engine, GPU preview, playback clock | Works (Phase 1, built in CI, GPU test on software OpenGL ES) |
-| Import **photos** from the gallery (several at once), EXIF rotation, up to 2048 px | Works (decoding code runs on the phone; the picture upload and drawing are tested on software OpenGL ES) |
+| Import **photos** from the gallery (several at once), EXIF rotation, up to 2048 px | Works (decoding runs on the phone; picture upload and drawing are tested on software OpenGL ES) |
 | Several layers (up to 6 tracks), bottom to top | Works (tested: order, opacity blending) |
-| Per-clip opacity, position X/Y, scale (also Width / Height separately), rotation (Turns + Degrees), Pivot X/Y: live sliders, Reset | Works (pixel-tested on software OpenGL ES, also for a 4K project) |
-| **Keyframes (Phase 3A)**: stopwatch on/off per property, diamond = key at the playhead, previous/next key, slider auto-keys while animated, easing per segment (Linear, Ease, Ease in, Ease out, Hold), key diamonds drawn on the selected clip, keys follow split / trim / duplicate / undo | Works in tests: engine maths (native tests), editing rules (43 unit tests), Kotlin ↔ C++ identical values (1280 random cases), 94 pixel checks on software OpenGL ES, real model → real engine through JNI. **The touch screens (panel, diamonds) have not been tried on a real phone yet** |
-| **Pivot** (centre of rotation and scale, 0..1 across the picture) | Works (pixel-tested: a picture rotated 90° around its top-left corner swings exactly as expected) |
-| Select clip, move (also between layers), trim both ends, split at playhead, duplicate, delete | Works (editing rules unit-tested, 27 tests) |
-| Undo / redo (one slider drag = one step) | Works (unit-tested) |
+| Per-clip opacity, position X/Y, scale (Width / Height), rotation (Turns + Degrees), Pivot X/Y | Works (pixel-tested on software OpenGL ES, also for a 4K project) |
+| Keyframes: stopwatch, diamond, previous/next key, easing per segment, diamonds drawn on the clip, keys follow split / trim / duplicate / undo | Works in tests (engine maths, 1280 random Kotlin ↔ C++ comparisons, 94 pixel checks, real model → real engine through JNI) |
+| Select clip, move (also between layers), trim, split at playhead, duplicate, delete | Works (editing rules unit-tested) |
+| Undo / redo (one gesture = one step) | Works (unit-tested) |
+| **New editor layout (4A)**: contextual top bar, tile panel, **Move & Transform** (pad, ruler, dial, link toggle, keyframe column), **Opacity**, numeric **keypad**, **Properties** tile (the old slider list), floating **+** button, back-button chain | **Logic tested** (121 JUnit tests: gesture maths, tool table, keypad rules, navigation, tile rules; the whole app compiles; resource / JNI checkers pass). **The touch feel and the real layout on a phone have not been seen yet** – the owner's first run is that test |
 | Timeline: ruler, pinch zoom, pan, snapping, thumbnails | Written; touch behaviour must be checked on a real phone |
 | **Video import and playback** | **Planned – Phase 2B** (needs a real phone to test the decoder) |
 | Saving / reopening projects | Planned – Phase 2B |
 | Speed change | Planned – with video |
+| Preview gizmo, layer eye toggle, timeline track headers | Planned – Phase 4B |
+| **Effects, Motion Blur, Shake** | **Not built yet** – Phase 4.5 / later |
 
 Not verified on a real phone yet: everything that needs a real GPU driver or real touch input. The
 app prints a device report (Settings → Copy device report) so problems can be diagnosed from text.
@@ -30,11 +36,13 @@ app prints a device report (Settings → Copy device report) so problems can be 
 | 1 | Engine, preview, clock, app shell | Done |
 | 2A | Photos, layers, clip transform, editing tools, undo/redo | Done (confirmed on the owner's phone) |
 | 2B | Video decoding (MediaCodec → GPU texture), project saving, speed | Planned |
-| 3A | **Node-Video-style properties**: Position, Scale, Pivot, Rotation (turns × degrees), Opacity, each with a stopwatch (keyframes) and easing | This build (needs a check on a real phone) |
-| 3B | Scale link toggle, graph editor for easing curves, More…: Link To, Border (Clamp/Extend/Mirror); transitions between clips | Planned |
-| 4 | Effect engine: stack per layer, ping-pong render targets, data-driven shaders with auto-generated controls, enable/disable/reorder/remove, effect keyframes, **Asset Store grid with live thumbnails** (tabs Lighten, Blur, Distort, Nature, Displacement, Glitch, Stylize, RGB), first batch of class A effects | Planned |
-| 5 | Per-layer **Motion Blur** section (Enable / Dispersion / Amount, one tap, samples the real transform at sub-frame times) and Shake (New/Old) | Planned |
-| 6 | Remaining effect batches (CC colour tools, masks, time effects, class B/C), text, audio, export (MediaCodec encoder) | Planned |
+| 3A | Node-Video-style properties with keyframes and easing | Done (confirmed running on the owner's phone) |
+| 3B | Graph editor for easing curves, Link To, Border (Clamp/Extend/Mirror), transitions between clips | Planned |
+| **4A** | **New editor UI, part 1**: tile panel, Move & Transform, Opacity, keypad, top bar, transport, "+" | **This build** (logic tested; needs the owner's check on a phone) |
+| 4B | New editor UI, part 2: preview gizmo (drag / scale / rotate in the picture), layer eye toggle (model + protocol + engine), timeline track headers with thumbnails | Planned – next |
+| 4.5 | **Effect engine**: ping-pong render targets, data-driven shaders with auto-generated controls, per-layer stack (enable / reorder / remove), keyframed effect parameters, presets, **Effects tile + searchable, categorised browser with live thumbnails** (tabs Lighten, Blur, Distort, Nature, Displacement, Glitch, Stylize, 3D, RGB). First batch: Gaussian / Directional / Radial blur, Glow, Chromatic Aberration, RGB Split, Glitch, colour tools, then **Motion Blur** (one tap, samples the real transform at sub-frame times) and **Shake** | Planned |
+| 5 | **AI (first steps)** – scope to be agreed with the owner before it is built | Planned |
+| 6 | The rest: CC colour tools, masks, time effects (Echo, Time Displacement, Twixtor-style interpolation), text, audio, export (MediaCodec encoder), release polish | Planned |
 
 The detailed catalogue seen in the owner's Node Video 8.9.2 recording is in
 `docs/NODE_VIDEO_REFERENCE.md`; it replaces the earlier guess list below wherever they differ.
@@ -85,7 +93,7 @@ Node Video 8.9.2 (see `docs/NODE_VIDEO_REFERENCE.md`) uses different tabs (Light
 Nature, Displacement, Glitch, Stylize, 3D, RGB) and is now the reference for the effect menu. Not
 shown in the recording: the controls of each single effect, and the AI / Fill / Audio Effect menus.
 
-## S_Shake and Motion Blur (Phases 3 and 5)
+## S_Shake and Motion Blur (Phase 4.5)
 
 - **S_Shake**: X/Y random shake (amplitude, frequency), X/Y wave (amplitude, frequency), Z zoom shake,
   rotation/tilt shake, random seed, edge wrapping options, quick and high-quality blur modes, blur
@@ -96,4 +104,4 @@ shown in the recording: the controls of each single effect, and the AI / Fill / 
   blur follows the real movement and cannot ghost. Shutter angle and sample count are adjustable;
   the one-tap button picks both automatically from how fast the clip moves. `Timeline::evaluate`
   already accepts fractional frames for this purpose.
-- Both depend on keyframes (Phase 3) and the effect stack (Phase 4).
+- Both depend on keyframes (done, Phase 3A) and the effect stack (Phase 4.5).

@@ -11,15 +11,23 @@ import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.vyra.motion.R
 import com.vyra.motion.data.AppPrefs
+import com.vyra.motion.data.BackResult
+import com.vyra.motion.data.Channel
 import com.vyra.motion.data.ClipEditor
 import com.vyra.motion.data.ClipProperty
+import com.vyra.motion.data.EditorNav
 import com.vyra.motion.data.MediaKind
+import com.vyra.motion.data.Panel
+import com.vyra.motion.data.PadMath
 import com.vyra.motion.data.ProjectSpec
 import com.vyra.motion.data.TimelineModel
+import com.vyra.motion.data.ToolEditor
+import com.vyra.motion.data.TransformTool
 import com.vyra.motion.engine.DeviceInfo
 import com.vyra.motion.engine.NativeEngine
 import com.vyra.motion.engine.NativeInfo
@@ -38,7 +46,7 @@ import kotlin.math.max
  * [commit] then sends the whole model to the engine and refreshes the controls. The model is only
  * touched from the main thread; pictures are decoded on a background thread and handed over here.
  */
-class EditorActivity : AppCompatActivity(), ClipPanel.Host {
+class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host, TilePanel.Host {
 
     private var engine: NativeEngine? = null
     private var spec: ProjectSpec? = null
@@ -56,11 +64,21 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
     private lateinit var btnLoop: ImageView
     private lateinit var timeline: TimelineView
     private lateinit var clipPanel: ClipPanel
-    private lateinit var toolSplit: View
-    private lateinit var toolDuplicate: View
-    private lateinit var toolDelete: View
-    private lateinit var toolUndo: View
-    private lateinit var toolRedo: View
+    private lateinit var tilePanel: TilePanel
+    private lateinit var transformPanel: TransformPanel
+    private lateinit var keypad: KeypadPanel
+    private lateinit var btnUndo: View
+    private lateinit var btnRedo: View
+    private lateinit var projectTitle: TextView
+    private lateinit var projectMeta: TextView
+    private lateinit var resolutionPill: TextView
+    private lateinit var layerName: TextView
+    private lateinit var btnLayerDuplicate: View
+    private lateinit var btnLayerDelete: View
+    private lateinit var emptyHint: TextView
+    private lateinit var emptyAdd: View
+    private val nav = EditorNav()
+    private val panelViews = HashMap<Panel, View>()
 
     private var showStats = true
     private var errorShown = false
@@ -106,11 +124,16 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
         playIcon = findViewById(R.id.btnPlayIcon)
         btnLoop = findViewById(R.id.btnLoop)
         timeline = findViewById(R.id.timeline)
-        toolSplit = findViewById(R.id.toolSplit)
-        toolDuplicate = findViewById(R.id.toolDuplicate)
-        toolDelete = findViewById(R.id.toolDelete)
-        toolUndo = findViewById(R.id.toolUndo)
-        toolRedo = findViewById(R.id.toolRedo)
+        btnUndo = findViewById(R.id.btnUndo)
+        btnRedo = findViewById(R.id.btnRedo)
+        projectTitle = findViewById(R.id.projectTitle)
+        projectMeta = findViewById(R.id.projectMeta)
+        resolutionPill = findViewById(R.id.resolutionPill)
+        layerName = findViewById(R.id.layerName)
+        btnLayerDuplicate = findViewById(R.id.btnLayerDuplicate)
+        btnLayerDelete = findViewById(R.id.btnLayerDelete)
+        emptyHint = findViewById(R.id.emptyHint)
+        emptyAdd = findViewById(R.id.emptyAdd)
         findViewById<View>(R.id.btnClose).setOnClickListener { finish() }
 
         val projectSpec = ProjectSpec.fromIntent(intent)
@@ -120,10 +143,9 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
         }
         spec = projectSpec
 
-        findViewById<TextView>(R.id.projectTitle).text = projectSpec.name
-        findViewById<TextView>(R.id.projectMeta).text =
-            getString(R.string.editor_meta, projectSpec.width, projectSpec.height, projectSpec.fps)
-        findViewById<TextView>(R.id.resolutionPill).text = resolutionTag(projectSpec)
+        projectTitle.text = projectSpec.name
+        projectMeta.text = getString(R.string.editor_meta, projectSpec.width, projectSpec.height, projectSpec.fps)
+        resolutionPill.text = resolutionTag(projectSpec)
 
         if (!NativeInfo.isLoaded) {
             showEngineError(getString(R.string.editor_error_native, NativeInfo.loadError ?: ""))
@@ -211,36 +233,70 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
             host = this
         )
 
-        setupTools(timelineModel, nativeEngine)
+        keypad = KeypadPanel(findViewById(R.id.panelKeypad))
+        tilePanel = TilePanel(findViewById(R.id.panelTiles), this)
+        transformPanel = TransformPanel(findViewById(R.id.panelTransform), keypad, this)
+        panelViews[Panel.EMPTY] = findViewById(R.id.panelEmpty)
+        panelViews[Panel.TILES] = findViewById(R.id.panelTiles)
+        panelViews[Panel.TRANSFORM] = findViewById(R.id.panelTransform)
+        panelViews[Panel.OPACITY] = findViewById(R.id.panelTransform)
+        panelViews[Panel.PROPERTIES] = findViewById(R.id.panelProperties)
+        findViewById<View>(R.id.propsBack).setOnClickListener { goBack() }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!goBack()) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+
+        setupTools(timelineModel)
         commit()
     }
 
-    private fun setupTools(tl: TimelineModel, nativeEngine: NativeEngine) {
-        findViewById<View>(R.id.toolAdd).setOnClickListener { pickImages.launch("image/*") }
-        toolSplit.setOnClickListener {
-            val clip = tl.selectedClip()
-            if (clip == null) {
-                toast(R.string.editor_select_first)
-            } else if (tl.split(clip.id, nativeEngine.readState().frame) == null) {
-                toast(R.string.editor_split_hint)
+    /** Back button or a panel's back arrow: keypad, then sub-panel, then deselect. False = nothing to close. */
+    private fun goBack(): Boolean {
+        if (keypad.isOpen) {
+            keypad.close()
+            return true
+        }
+        return when (nav.back()) {
+            BackResult.CLOSED_PANEL -> {
+                refreshControls()
+                true
             }
-            commit()
+            BackResult.DESELECT -> {
+                model?.select(null)
+                refreshControls()
+                true
+            }
+            BackResult.NOTHING -> false
         }
-        toolDuplicate.setOnClickListener {
+    }
+
+    private fun setupTools(tl: TimelineModel) {
+        val add = View.OnClickListener { pickImages.launch("image/*") }
+        findViewById<View>(R.id.btnAdd).setOnClickListener(add)
+        emptyAdd.setOnClickListener(add)
+        btnLayerDuplicate.setOnClickListener {
             val clip = tl.selectedClip()
-            if (clip == null) toast(R.string.editor_select_first) else tl.duplicate(clip.id)
+            if (clip != null) tl.duplicate(clip.id)
             commit()
         }
-        toolDelete.setOnClickListener {
+        btnLayerDelete.setOnClickListener {
             val clip = tl.selectedClip()
-            if (clip == null) toast(R.string.editor_select_first) else tl.delete(clip.id)
+            if (clip != null) tl.delete(clip.id)
             commit()
         }
-        toolUndo.setOnClickListener {
+        btnUndo.setOnClickListener {
+            keypad.close()
             tl.undo()
             commit()
         }
-        toolRedo.setOnClickListener {
+        btnRedo.setOnClickListener {
+            keypad.close()
             tl.redo()
             commit()
         }
@@ -266,18 +322,48 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
         refreshControls()
     }
 
-    /** Enables/disables tools, shows the property strip and redraws the timeline. */
+    /** Shows the panel that fits the selection, fills the top bar and redraws the timeline. */
     private fun refreshControls() {
         val tl = model ?: return
-        val hasSelection = tl.selectedClip() != null
-        setToolEnabled(toolSplit, hasSelection)
-        setToolEnabled(toolDuplicate, hasSelection)
-        setToolEnabled(toolDelete, hasSelection)
-        setToolEnabled(toolUndo, tl.canUndo)
-        setToolEnabled(toolRedo, tl.canRedo)
-        clipPanel.bind(tl.selectedClip(), playhead())
+        val clip = tl.selectedClip()
+        val hadPanel = nav.panel
+        nav.onSelection(clip != null)
+        if (nav.panel != hadPanel) keypad.close()
+
+        setToolEnabled(btnUndo, tl.canUndo)
+        setToolEnabled(btnRedo, tl.canRedo)
+
+        // top bar: the layer name and its two actions replace the project name while a layer is selected
+        val selected = clip != null
+        layerName.text = clip?.let { tl.mediaById(it.mediaId)?.name } ?: ""
+        layerName.visibility = if (selected) View.VISIBLE else View.GONE
+        projectTitle.visibility = if (selected) View.GONE else View.VISIBLE
+        projectMeta.visibility = if (selected) View.GONE else View.VISIBLE
+        resolutionPill.visibility = if (selected) View.GONE else View.VISIBLE
+        btnLayerDuplicate.visibility = if (selected) View.VISIBLE else View.GONE
+        btnLayerDelete.visibility = if (selected) View.VISIBLE else View.GONE
+
+        // bottom panel: exactly one is visible
+        val shown = panelViews[nav.panel]
+        for (view in panelViews.values.toSet()) view.visibility = if (view === shown) View.VISIBLE else View.GONE
+        emptyHint.setText(if (tl.clips.isEmpty()) R.string.empty_hint_none else R.string.empty_hint_clips)
+        emptyAdd.visibility = if (tl.clips.isEmpty()) View.VISIBLE else View.GONE
+        bindVisiblePanel(playhead())
+
         sceneNote.visibility = if (tl.clips.isEmpty()) View.VISIBLE else View.GONE
         timeline.invalidate()
+    }
+
+    /** Refreshes the numbers of the panel that is on screen (the others are hidden and are filled when they open). */
+    private fun bindVisiblePanel(frame: Long) {
+        val tl = model ?: return
+        val clip = tl.selectedClip() ?: return
+        when (nav.panel) {
+            Panel.TILES -> tilePanel.bind(tl, clip, frame)
+            Panel.TRANSFORM, Panel.OPACITY -> transformPanel.bind(nav.activeTool(), clip, frame)
+            Panel.PROPERTIES -> clipPanel.bind(clip, frame)
+            Panel.EMPTY -> Unit
+        }
     }
 
     private fun setToolEnabled(view: View, enabled: Boolean) {
@@ -288,7 +374,7 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
     // ------------------------------------------------------------------------------ ClipPanel.Host
 
     /** The playhead as a timeline frame (what the engine is showing right now). */
-    private fun playhead(): Long = engine?.readState()?.frame ?: max(lastFrame, 0L)
+    override fun playhead(): Long = engine?.readState()?.frame ?: max(lastFrame, 0L)
 
     override fun onGestureStart(clipId: Int, property: ClipProperty) {
         val tl = model ?: return
@@ -303,7 +389,7 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
         val frame = playhead()
         if (!ClipEditor.setValue(tl, clipId, property, value, frame)) return
         engine?.setTimeline(tl.serialize())
-        clipPanel.bind(tl.selectedClip(), frame)
+        bindVisiblePanel(frame)
         timeline.invalidate()
     }
 
@@ -339,6 +425,117 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
         val tl = model ?: return
         ClipEditor.cycleInterp(tl, clipId, property, playhead())
         commit()
+    }
+
+    // ------------------------------------------------------------------------------ TransformPanel.Host
+
+    override fun unitsPerPixel(): Float {
+        val projectSpec = spec ?: return 1f
+        return PadMath.unitsPerPixel(projectSpec.width, projectSpec.height, previewSurface.width, previewSurface.height)
+    }
+
+    override fun scaleLinked(): Boolean = prefs.scaleLinked
+
+    override fun setScaleLinked(linked: Boolean) {
+        prefs.scaleLinked = linked
+    }
+
+    override fun onBack() {
+        goBack()
+    }
+
+    override fun onToolChosen(tool: TransformTool) {
+        keypad.close()
+        nav.selectTool(tool)
+        refreshControls()
+    }
+
+    override fun onHold(clipId: Int, tool: TransformTool) {
+        val clip = model?.clipById(clipId) ?: return
+        if (ToolEditor.isAnimated(clip, tool)) engine?.pause()
+    }
+
+    override fun onGestureStart(clipId: Int, tool: TransformTool) {
+        model?.beginGesture()
+    }
+
+    override fun onApply(clipId: Int, targets: List<Pair<Channel, Float>>) {
+        val tl = model ?: return
+        val frame = playhead()
+        if (!ToolEditor.apply(tl, clipId, targets, frame)) return
+        engine?.setTimeline(tl.serialize())
+        bindVisiblePanel(frame)
+        timeline.invalidate()
+    }
+
+    override fun onReset(clipId: Int, tool: TransformTool) {
+        val tl = model ?: return
+        ToolEditor.reset(tl, clipId, tool)
+        commit()
+    }
+
+    override fun onStopwatch(clipId: Int, tool: TransformTool) {
+        val tl = model ?: return
+        engine?.pause()
+        if (!ToolEditor.toggleStopwatch(tl, clipId, tool, playhead())) toast(R.string.key_outside_clip)
+        commit()
+    }
+
+    override fun onKey(clipId: Int, tool: TransformTool) {
+        val tl = model ?: return
+        engine?.pause()
+        if (!ToolEditor.toggleKey(tl, clipId, tool, playhead())) toast(R.string.key_outside_clip)
+        commit()
+    }
+
+    override fun onJump(clipId: Int, tool: TransformTool, forward: Boolean) {
+        val tl = model ?: return
+        val target = ToolEditor.jumpTarget(tl, clipId, tool, playhead(), forward) ?: return
+        engine?.pause()
+        engine?.seek(target)
+    }
+
+    override fun onEase(clipId: Int, tool: TransformTool) {
+        val tl = model ?: return
+        ToolEditor.cycleInterp(tl, clipId, tool, playhead())
+        commit()
+    }
+
+    override fun onOutsideClip() = toast(R.string.key_outside_clip)
+
+    // ------------------------------------------------------------------------------ TilePanel.Host
+
+    override fun onSplit() {
+        val tl = model ?: return
+        val clip = tl.selectedClip() ?: return
+        if (tl.split(clip.id, playhead()) == null) toast(R.string.editor_split_hint)
+        commit()
+    }
+
+    override fun onTrimStart() {
+        val tl = model ?: return
+        val clip = tl.selectedClip() ?: return
+        tl.trimStart(clip.id, playhead())
+        commit()
+    }
+
+    override fun onTrimEnd() {
+        val tl = model ?: return
+        val clip = tl.selectedClip() ?: return
+        tl.trimEnd(clip.id, playhead())
+        commit()
+    }
+
+    override fun onOpenTransform() = openPanel(Panel.TRANSFORM)
+
+    override fun onOpenOpacity() = openPanel(Panel.OPACITY)
+
+    override fun onOpenProperties() = openPanel(Panel.PROPERTIES)
+
+    override fun onTileNotApplicable() = toast(R.string.editor_trim_hint)
+
+    private fun openPanel(panel: Panel) {
+        if (nav.open(panel)) refreshControls()
     }
 
     // ------------------------------------------------------------------------------ importing pictures
@@ -459,8 +656,7 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host {
             timecodeText.text = formatTimecode(state.frame, fps) + " / " + formatTimecode(state.durationFrames, fps)
             frameCounterText.text = String.format(Locale.US, "%d/%d", state.frame + 1L, state.durationFrames)
             timeline.setState(state.frame, state.durationFrames, fps)
-            val tl = model
-            if (tl != null) clipPanel.bind(tl.selectedClip(), state.frame)
+            bindVisiblePanel(state.frame)
         }
 
         if (lastPlaying != state.playing) {

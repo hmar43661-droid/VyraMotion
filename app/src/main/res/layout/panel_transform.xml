@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Move & Transform (and Opacity): left column = back + keyframe buttons, centre = number boxes and the touch
+  area of the chosen tool, right column = the tools. The Opacity screen hides the right column and box B.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panelTransform"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:paddingStart="4dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="6dp">
+
+    <!-- left column -->
+    <LinearLayout
+        android:layout_width="44dp"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/tfBack"
+            style="@style/Widget.Vyra.IconButton.Panel"
+            android:layout_width="44dp"
+            android:layout_height="43dp"
+            android:contentDescription="@string/cd_panel_back"
+            android:src="@drawable/ic_back"
+            android:tint="@color/vyra_text" />
+
+        <ImageView
+            android:id="@+id/tfStopwatch"
+            style="@style/Widget.Vyra.IconButton.Panel"
+            android:layout_width="44dp"
+            android:layout_height="43dp"
+            android:contentDescription="@string/cd_key_stopwatch"
+            android:src="@drawable/ic_stopwatch"
+            android:tint="@color/icon_toggle" />
+
+        <ImageView
+            android:id="@+id/tfKey"
+            style="@style/Widget.Vyra.IconButton.Panel"
+            android:layout_width="44dp"
+            android:layout_height="43dp"
+            android:contentDescription="@string/cd_key_toggle"
+            android:src="@drawable/ic_key_diamond"
+            android:tint="@color/icon_toggle" />
+
+        <LinearLayout
+            android:id="@+id/tfEase"
+            android:layout_width="44dp"
+            android:layout_height="43dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/cd_key_ease_tool"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/tfEaseIcon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_curve"
+                android:tint="@color/tool_icon" />
+
+            <TextView
+                android:id="@+id/tfEaseLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:duplicateParentState="true"
+                android:maxLines="1"
+                android:textColor="@color/tool_icon"
+                android:textSize="9sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- centre -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/tfPrev"
+                style="@style/Widget.Vyra.IconButton.Panel"
+                android:layout_width="32dp"
+                android:layout_height="40dp"
+                android:contentDescription="@string/cd_key_prev"
+                android:padding="6dp"
+                android:src="@drawable/ic_key_prev"
+                android:tint="@color/vyra_text" />
+
+            <LinearLayout
+                android:id="@+id/tfFieldA"
+                style="@style/Widget.Vyra.Field"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1">
+
+                <TextView
+                    android:id="@+id/tfLabelA"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:textColor="@color/vyra_text_dim"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tfValueA"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:textColor="@color/vyra_text"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/tfLink"
+                style="@style/Widget.Vyra.IconButton.Panel"
+                android:layout_width="30dp"
+                android:layout_height="40dp"
+                android:contentDescription="@string/cd_link"
+                android:padding="5dp"
+                android:src="@drawable/ic_link"
+                android:tint="@color/icon_toggle" />
+
+            <LinearLayout
+                android:id="@+id/tfFieldB"
+                style="@style/Widget.Vyra.Field"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1">
+
+                <TextView
+                    android:id="@+id/tfLabelB"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:textColor="@color/vyra_text_dim"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tfValueB"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:textColor="@color/vyra_text"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/tfNext"
+                style="@style/Widget.Vyra.IconButton.Panel"
+                android:layout_width="32dp"
+                android:layout_height="40dp"
+                android:contentDescription="@string/cd_key_next"
+                android:padding="6dp"
+                android:src="@drawable/ic_key_next"
+                android:tint="@color/vyra_text" />
+
+            <ImageView
+                android:id="@+id/tfReset"
+                style="@style/Widget.Vyra.IconButton.Panel"
+                android:layout_width="34dp"
+                android:layout_height="40dp"
+                android:contentDescription="@string/cd_reset_tool"
+                android:padding="8dp"
+                android:src="@drawable/ic_reset"
+                android:tint="@color/vyra_violet" />
+        </LinearLayout>
+
+        <!-- The touch area: only the view of the chosen tool is visible -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1">
+
+            <com.vyra.motion.ui.views.PadView
+                android:id="@+id/tfPad"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <com.vyra.motion.ui.views.RulerView
+                android:id="@+id/tfRuler"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <com.vyra.motion.ui.views.DialView
+                android:id="@+id/tfDial"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- right column: the tools -->
+    <LinearLayout
+        android:id="@+id/tfTools"
+        android:layout_width="44dp"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/toolMove"
+                style="@style/Widget.Vyra.IconButton.Tool"
+                android:layout_width="44dp"
+                android:layout_height="43dp"
+                android:contentDescription="@string/cd_tool_move"
+                android:src="@drawable/ic_move" />
+            <ImageView
+                android:id="@+id/toolScale"
+                style="@style/Widget.Vyra.IconButton.Tool"
+                android:layout_width="44dp"
+                android:layout_height="43dp"
+                android:contentDescription="@string/cd_tool_scale"
+                android:src="@drawable/ic_scale" />
+            <ImageView
+                android:id="@+id/toolRotate"
+                style="@style/Widget.Vyra.IconButton.Tool"
+                android:layout_width="44dp"
+                android:layout_height="43dp"
+                android:contentDescription="@string/cd_tool_rotate"
+                android:src="@drawable/ic_rotate" />
+            <ImageView
+                android:id="@+id/toolPivot"
+                style="@style/Widget.Vyra.IconButton.Tool"
+                android:layout_width="44dp"
+                android:layout_height="43dp"
+                android:contentDescription="@string/cd_tool_pivot"
+                android:src="@drawable/ic_pivot" />
+    </LinearLayout>
+</LinearLayout>

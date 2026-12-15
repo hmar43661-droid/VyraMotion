@@ -21,7 +21,15 @@ class AppPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_LOOP, value).apply()
         }
 
+    /** Move & Transform: width and height change together (keep the shape). */
+    var scaleLinked: Boolean
+        get() = prefs.getBoolean(KEY_SCALE_LINKED, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SCALE_LINKED, value).apply()
+        }
+
     private companion object {
+        const val KEY_SCALE_LINKED = "scale_linked"
         const val KEY_SHOW_STATS = "show_stats"
         const val KEY_LOOP = "loop_playback"
     }
