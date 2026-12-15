@@ -3,7 +3,7 @@
 Rule of this file: **a feature is marked "Works" only after it was implemented AND tested.** Nothing
 appears in the app's menus before it works. "Planned" means it is not built yet.
 
-## Where the app is now: Phase 4A (build 0.4.0)
+## Where the app is now: Phase 4B-1 (build 0.4.1)
 
 Phase 4 is the new editor look, merging the owner's two reference apps (Alight Motion + Node Video);
 see `docs/UI_REFERENCE.md`. Phase 4A is the first half: the bottom tile panel, Move & Transform with
@@ -11,6 +11,7 @@ touch tools, Opacity, the keypad, undo/redo in the transport row and the "+" but
 
 | Area | Status |
 |---|---|
+| **Calm-night theme (4B-1)**: new palette on every screen, gold keyframe controls, frost-teal video clips; V logo unchanged | Colours only. Compiles; resource checker passes; contrast of text on filled buttons calculated (≥ 4.5:1 for white on `vyra_violet_deep`). Not yet seen on a phone |
 | Native engine, GPU preview, playback clock | Works (Phase 1, built in CI, GPU test on software OpenGL ES) |
 | Import **photos** from the gallery (several at once), EXIF rotation, up to 2048 px | Works (decoding runs on the phone; picture upload and drawing are tested on software OpenGL ES) |
 | Several layers (up to 6 tracks), bottom to top | Works (tested: order, opacity blending) |
@@ -39,7 +40,10 @@ app prints a device report (Settings → Copy device report) so problems can be 
 | 3A | Node-Video-style properties with keyframes and easing | Done (confirmed running on the owner's phone) |
 | 3B | Graph editor for easing curves, Link To, Border (Clamp/Extend/Mirror), transitions between clips | Planned |
 | **4A** | **New editor UI, part 1**: tile panel, Move & Transform, Opacity, keypad, top bar, transport, "+" | **This build** (logic tested; needs the owner's check on a phone) |
-| 4B | New editor UI, part 2: preview gizmo (drag / scale / rotate in the picture), layer eye toggle (model + protocol + engine), timeline track headers with thumbnails | Planned – next |
+| 4B-1 | Calm-night theme (see `docs/HYBRID_UI_PLAN.md`) | **This build** |
+| 4B-2 | Timeline in the After Effects style: layer header with eye (engine change), lock and colour label (UI), expandable property rows with keyframe diamonds | Planned – next |
+| 4B-3 | Preview gizmo (drag / scale / rotate directly in the picture); box maths parity-tested against the engine | Planned |
+| 4B-4 | Graph Editor: value graph with real cubic-bezier easing (new key type in the protocol, C++ and Kotlin with parity tests), then a speed graph; bottom-panel tabs appear here (Tools / Props / Graph) | Planned |
 | 4.5 | **Effect engine**: ping-pong render targets, data-driven shaders with auto-generated controls, per-layer stack (enable / reorder / remove), keyframed effect parameters, presets, **Effects tile + searchable, categorised browser with live thumbnails** (tabs Lighten, Blur, Distort, Nature, Displacement, Glitch, Stylize, 3D, RGB). First batch: Gaussian / Directional / Radial blur, Glow, Chromatic Aberration, RGB Split, Glitch, colour tools, then **Motion Blur** (one tap, samples the real transform at sub-frame times) and **Shake** | Planned |
 | 5 | **AI (first steps)** – scope to be agreed with the owner before it is built | Planned |
 | 6 | The rest: CC colour tools, masks, time effects (Echo, Time Displacement, Twixtor-style interpolation), text, audio, export (MediaCodec encoder), release polish | Planned |

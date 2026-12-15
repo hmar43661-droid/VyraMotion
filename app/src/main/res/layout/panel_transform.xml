@@ -35,7 +35,7 @@
             android:layout_height="43dp"
             android:contentDescription="@string/cd_key_stopwatch"
             android:src="@drawable/ic_stopwatch"
-            android:tint="@color/icon_toggle" />
+            android:tint="@color/key_toggle" />
 
         <ImageView
             android:id="@+id/tfKey"
@@ -44,7 +44,7 @@
             android:layout_height="43dp"
             android:contentDescription="@string/cd_key_toggle"
             android:src="@drawable/ic_key_diamond"
-            android:tint="@color/icon_toggle" />
+            android:tint="@color/key_toggle" />
 
         <LinearLayout
             android:id="@+id/tfEase"

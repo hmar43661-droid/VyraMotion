@@ -25,7 +25,7 @@
     <string name="roadmap_p1">✓ Phase 1 · Foundation: native engine, GPU preview, playback clock, app shell</string>
     <string name="roadmap_p2">● Phase 2 · Editing (this build: photo import, layers, split, duplicate, delete, trim, undo/redo). Next: video import and saving projects</string>
     <string name="roadmap_p3">✓ Phase 3A · Animation: keyframes with stopwatch and diamond, easing, pivot, rotation in turns. Next: graph editor, transitions</string>
-    <string name="roadmap_p4">● Phase 4 · New editor: tile panel, Move &amp; Transform, keypad (this build). Next: preview gizmo, layer eye toggle · Phase 4.5: effects engine</string>
+    <string name="roadmap_p4">● Phase 4 · New editor: tile panel, Move &amp; Transform, keypad, calm-night theme (this build). Next: AE-style timeline, preview gizmo, graph editor · Phase 4.5: effects engine</string>
     <string name="roadmap_p5">○ Phase 5 · AI: first steps</string>
     <string name="roadmap_p6">○ Phase 6 · The rest: masks, text, audio, export, optimization</string>
 

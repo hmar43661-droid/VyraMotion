@@ -73,7 +73,7 @@ class RulerView @JvmOverloads constructor(
         labelPaint.color = ContextCompat.getColor(context, R.color.vyra_text_dim)
         labelPaint.textSize = 10f * density
         labelPaint.textAlign = Paint.Align.CENTER
-        centrePaint.color = ContextCompat.getColor(context, R.color.vyra_neon)
+        centrePaint.color = ContextCompat.getColor(context, R.color.vyra_mana_soft)
         centrePaint.strokeWidth = 2.5f * density
         hintPaint.color = ContextCompat.getColor(context, R.color.vyra_text_dim)
         hintPaint.textSize = 12f * density

@@ -69,7 +69,7 @@
                 android:layout_weight="1"
                 android:contentDescription="@string/cd_prop_slider"
                 android:progressTint="@color/vyra_violet"
-                android:thumbTint="@color/vyra_neon" />
+                android:thumbTint="@color/vyra_mana_soft" />
 
             <TextView
                 android:id="@+id/propValue"
@@ -111,7 +111,7 @@
                 android:contentDescription="@string/cd_key_stopwatch"
                 android:padding="10dp"
                 android:src="@drawable/ic_stopwatch"
-                android:tint="@color/icon_toggle" />
+                android:tint="@color/key_toggle" />
 
             <ImageView
                 android:id="@+id/keyPrev"
@@ -130,7 +130,7 @@
                 android:contentDescription="@string/cd_key_toggle"
                 android:padding="10dp"
                 android:src="@drawable/ic_key_diamond"
-                android:tint="@color/icon_toggle" />
+                android:tint="@color/key_toggle" />
 
             <ImageView
                 android:id="@+id/keyNext"

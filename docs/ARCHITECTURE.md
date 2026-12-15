@@ -265,3 +265,12 @@ No C++ changed in 4A; the engine, protocol and JNI are exactly Phase 3A. The who
 * **Phase 4B will add** (not built): a gizmo view over the preview, a per-track `hidden` flag (model → a new
   protocol line → compositor skip), and richer timeline track headers.
 
+## 13. Phase 4B-1: colour tokens
+
+* All colours come from `res/values/colors.xml` (`docs/UI_REFERENCE.md` lists them). Layouts, drawables,
+  colour selectors (`res/color/*.xml`) and the custom views (`ContextCompat.getColor(R.color.…)`) refer to the
+  tokens; the only hard-coded values left are the black preview background, the white/transparent ripple
+  overlays, the V logo / launcher icon artwork, the logo glow and one translucent glow paint in `TimelineView`.
+* Keyframe controls use `res/color/key_toggle.xml` (gold when on). Nothing else uses gold.
+* Renamed tokens: `vyra_neon` → `vyra_mana_soft`, `vyra_blue` → `vyra_frost`; unused `vyra_cyan` removed.
+

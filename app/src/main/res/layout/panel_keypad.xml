@@ -4,7 +4,7 @@
     android:id="@+id/panelKeypad"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF0D0919"
+    android:background="@color/vyra_panel"
     android:clickable="true"
     android:orientation="vertical"
     android:visibility="gone">

@@ -58,7 +58,7 @@ class PadView @JvmOverloads constructor(
         hintPaint.textAlign = Paint.Align.CENTER
         trailPaint.color = ContextCompat.getColor(context, R.color.vyra_violet)
         trailPaint.strokeWidth = 2f * density
-        dotPaint.color = ContextCompat.getColor(context, R.color.vyra_neon)
+        dotPaint.color = ContextCompat.getColor(context, R.color.vyra_mana_soft)
     }
 
     override fun onDraw(canvas: Canvas) {

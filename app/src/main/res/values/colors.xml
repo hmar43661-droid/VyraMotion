@@ -1,35 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  VYRA MOTION colour palette (from the branding reference image).
+  VYRA MOTION colour palette, "calm night" (Phase 4B-1).
+  Mood: a quiet fantasy night. Deep indigo-black surfaces, pale silver text, a soft violet "mana" accent,
+  a frost-teal for selection and a muted gold reserved for keyframes. Colours only; no artwork from any show.
   Change a colour here and it changes everywhere in the app.
 -->
 <resources>
     <color name="vyra_white">#FFFFFFFF</color>
 
-    <!-- Backgrounds: deep black and dark purple -->
-    <color name="vyra_black">#FF05030A</color>
-    <color name="vyra_bg">#FF0A0714</color>
-    <color name="vyra_bg_top">#FF170C33</color>
-    <color name="vyra_surface">#FF120E21</color>
-    <color name="vyra_surface_2">#FF1B1533</color>
-    <color name="vyra_stroke">#FF2D2250</color>
+    <!-- Surfaces: deep indigo-black, layered from the back to the front -->
+    <color name="vyra_black">#FF07050F</color>
+    <color name="vyra_bg">#FF0C0A16</color>
+    <color name="vyra_bg_top">#FF1A1536</color>
+    <color name="vyra_surface">#FF14102A</color>
+    <color name="vyra_surface_2">#FF1F1A38</color>
+    <color name="vyra_panel">#FF120E24</color>
+    <color name="vyra_inset">#FF0B0918</color>
+    <color name="vyra_stroke">#FF2D2650</color>
+    <color name="vyra_stroke_dim">#FF221C3D</color>
+    <color name="vyra_pressed">#FF352C6B</color>
+    <color name="vyra_selected_fill">#FF2A2352</color>
 
-    <!-- Accents: neon violet and electric blue -->
-    <color name="vyra_violet">#FF8B5CF6</color>
-    <color name="vyra_violet_deep">#FF7C3AED</color>
-    <color name="vyra_neon">#FFA855F7</color>
-    <color name="vyra_blue">#FF3B82F6</color>
-    <color name="vyra_cyan">#FF38BDF8</color>
+    <!-- Accents: soft violet "mana" (outlines, active icons, filled buttons), frost-teal (selection,
+         video clips), gold (keyframes only) -->
+    <color name="vyra_violet">#FFA58FFF</color>
+    <color name="vyra_violet_mid">#FF8570F0</color>
+    <color name="vyra_violet_deep">#FF6A55DB</color>
+    <color name="vyra_mana_soft">#FFCFC4FF</color>
+    <color name="vyra_frost">#FF7FD6C8</color>
+    <color name="vyra_frost_deep">#FF2A8076</color>
+    <color name="vyra_gold">#FFE8C77A</color>
+    <color name="vyra_on_accent">#FF140E30</color>
 
-    <!-- Text -->
-    <color name="vyra_text">#FFF4F1FF</color>
-    <color name="vyra_text_dim">#FFA79FC4</color>
-    <color name="vyra_text_faint">#FF6E6690</color>
+    <!-- Text: pale silver -->
+    <color name="vyra_text">#FFEBE9F6</color>
+    <color name="vyra_text_dim">#FF968FB6</color>
+    <color name="vyra_text_faint">#FF6A6490</color>
 
     <!-- Status -->
-    <color name="vyra_ok">#FF34D399</color>
-    <color name="vyra_warn">#FFFBBF24</color>
-    <color name="vyra_error">#FFF87171</color>
+    <color name="vyra_ok">#FF8EDDA0</color>
+    <color name="vyra_warn">#FFE8C77A</color>
+    <color name="vyra_error">#FFE58A8A</color>
 
     <color name="vyra_scrim">#99000000</color>
 </resources>

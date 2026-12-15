@@ -25,8 +25,23 @@ real phone is marked.
 | Node Video | Property list with sliders (Position, Scale, Pivot, Rotation, Opacity) | Kept as the **Properties** tile (the Phase 3A panel) |
 | Node Video | Asset-store style effect grid with tabs (Lighten, Blur, Distort, Nature, Displacement, Glitch, Stylize, 3D, RGB) | **Planned 4.5** – see `docs/NODE_VIDEO_REFERENCE.md` |
 
-Branding stays Vyra: deep black / dark purple surfaces, neon violet accent (where Alight Motion uses
-gold), electric blue for secondary highlights.
+Identity (changed in 4B-1, owner's choice on 2026-12-15): a calm fantasy night inspired by the mood of
+*Frieren: Beyond Journey's End* – **colours and atmosphere only, no characters, logos or artwork from the show**.
+The V logo stays as it was. Tokens live in `res/values/colors.xml`:
+
+| Role | Token | Value |
+|---|---|---|
+| Deepest / page background | `vyra_black`, `vyra_bg`, `vyra_bg_top` | `#07050F`, `#0C0A16`, `#1A1536` |
+| Panels, tiles, insets | `vyra_surface`, `vyra_surface_2`, `vyra_panel`, `vyra_inset` | `#14102A`, `#1F1A38`, `#120E24`, `#0B0918` |
+| Lines, pressed, selected fill | `vyra_stroke`, `vyra_stroke_dim`, `vyra_pressed`, `vyra_selected_fill` | `#2D2650`, `#221C3D`, `#352C6B`, `#2A2352` |
+| Soft violet "mana" (outlines, active icons) | `vyra_violet`, `vyra_mana_soft` | `#A58FFF`, `#CFC4FF` |
+| Filled buttons (white text) | `vyra_violet_deep`, `vyra_violet_mid` | `#6A55DB`, `#8570F0` |
+| Frost teal (secondary, video clips) | `vyra_frost`, `vyra_frost_deep` | `#7FD6C8`, `#2A8076` |
+| Gold – **keyframes only** | `vyra_gold` | `#E8C77A` |
+| Text (pale silver) | `vyra_text`, `vyra_text_dim`, `vyra_text_faint` | `#EBE9F6`, `#968FB6`, `#6A6490` |
+
+Rule: gold appears only on keyframe controls (stopwatch, diamonds, timeline key marks), so a gold mark
+always means "animated".
 
 ## 2. Screen map (Phase 4A)
 
@@ -87,8 +102,9 @@ Back button chain (system back or the panel's own back arrow): keypad → sub-pa
 * **Not verified**: real touch feel, real rendering of the new panels on a phone, text sizes on small
   screens. The owner's first run of this build is that test.
 
-## 6. Next (4B)
+## 6. Next (4B) – see `docs/HYBRID_UI_PLAN.md` for the full plan
 
+0. (done in 4B-1) calm-night theme, gold keyframe controls.
 1. Preview **gizmo**: bounding box around the selected clip with drag / corner scale / rotate handle. The
    box maths is pure Kotlin with a test that it matches the engine's quad.
 2. **Layer eye toggle** (hide a layer): model flag → protocol line → compositor skips it; tested in JUnit,

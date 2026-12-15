@@ -5,8 +5,8 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="315"
-                android:endColor="@color/vyra_blue"
-                android:startColor="@color/vyra_neon"
+                android:endColor="@color/vyra_frost"
+                android:startColor="@color/vyra_mana_soft"
                 android:type="linear" />
             <corners android:radius="28dp" />
         </shape>
@@ -19,8 +19,8 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#FF07040F"
-                android:startColor="#FF1B0F3D"
+                android:endColor="@color/vyra_black"
+                android:startColor="@color/vyra_bg_top"
                 android:type="linear" />
             <corners android:radius="25dp" />
         </shape>

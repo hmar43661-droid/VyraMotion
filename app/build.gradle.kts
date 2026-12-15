@@ -14,8 +14,8 @@ android {
         applicationId = "com.vyra.motion"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.4.0-phase4a"
+        versionCode = 5
+        versionName = "0.4.1-phase4b1"
 
         ndk {
             // 64-bit ARM covers all current mid-range phones. Add "armeabi-v7a" (32-bit)

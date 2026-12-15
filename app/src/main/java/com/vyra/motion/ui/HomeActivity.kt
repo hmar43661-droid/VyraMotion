@@ -50,8 +50,8 @@ class HomeActivity : AppCompatActivity() {
         view.paint.shader = LinearGradient(
             0f, 0f, width, 0f,
             intArrayOf(
-                ContextCompat.getColor(this, R.color.vyra_neon),
-                ContextCompat.getColor(this, R.color.vyra_blue)
+                ContextCompat.getColor(this, R.color.vyra_mana_soft),
+                ContextCompat.getColor(this, R.color.vyra_frost)
             ),
             null,
             Shader.TileMode.CLAMP

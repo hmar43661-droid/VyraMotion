@@ -6,7 +6,7 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="315"
-                android:endColor="@color/vyra_blue"
+                android:endColor="@color/vyra_violet_mid"
                 android:startColor="@color/vyra_violet_deep"
                 android:type="linear" />
             <corners android:radius="10dp" />

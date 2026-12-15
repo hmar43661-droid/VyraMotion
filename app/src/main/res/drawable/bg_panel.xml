@@ -2,7 +2,7 @@
 <!-- Bottom editing panel (transport + timeline). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#FF0D0919" />
+    <solid android:color="@color/vyra_panel" />
     <stroke
         android:width="1dp"
         android:color="@color/vyra_stroke" />

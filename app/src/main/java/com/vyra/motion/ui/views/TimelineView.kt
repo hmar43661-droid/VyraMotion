@@ -105,8 +105,8 @@ class TimelineView @JvmOverloads constructor(
 
     private val colorViolet = ContextCompat.getColor(context, R.color.vyra_violet)
     private val colorDeep = ContextCompat.getColor(context, R.color.vyra_violet_deep)
-    private val colorNeon = ContextCompat.getColor(context, R.color.vyra_neon)
-    private val colorBlue = ContextCompat.getColor(context, R.color.vyra_blue)
+    private val colorNeon = ContextCompat.getColor(context, R.color.vyra_mana_soft)
+    private val colorBlue = ContextCompat.getColor(context, R.color.vyra_frost_deep)
     private val colorError = ContextCompat.getColor(context, R.color.vyra_error)
     private val emptyHint = context.getString(R.string.timeline_empty_hint)
 
@@ -138,7 +138,7 @@ class TimelineView @JvmOverloads constructor(
         textSize = dp(13f)
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x558B5CF6
+        color = 0x55A58FFF
         strokeWidth = dp(7f)
     }
     private val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -150,8 +150,8 @@ class TimelineView @JvmOverloads constructor(
         strokeWidth = dp(1f)
     }
 
-    private val keyFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_white) }
-    private val keyNowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_neon) }
+    private val keyFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_gold) }
+    private val keyNowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_white) }
     private val keyOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.vyra_violet_deep)
         style = Paint.Style.STROKE

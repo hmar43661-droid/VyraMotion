@@ -64,7 +64,7 @@ class DialView @JvmOverloads constructor(
         majorTickPaint.color = ContextCompat.getColor(context, R.color.vyra_text_dim)
         majorTickPaint.strokeWidth = 2f * density
         handlePaint.color = ContextCompat.getColor(context, R.color.vyra_white)
-        handleRim.color = ContextCompat.getColor(context, R.color.vyra_neon)
+        handleRim.color = ContextCompat.getColor(context, R.color.vyra_mana_soft)
         handleRim.style = Paint.Style.STROKE
         handleRim.strokeWidth = 2f * density
         textPaint.color = ContextCompat.getColor(context, R.color.vyra_text)
