@@ -98,7 +98,7 @@ object ToolEditor {
     fun cycleInterp(model: TimelineModel, clipId: Int, tool: TransformTool, timelineFrame: Long): Interp? {
         val clip = model.clipById(clipId) ?: return null
         val current = interpAt(clip, tool, timelineFrame) ?: return null
-        val next = INTERP_CYCLE[(INTERP_CYCLE.indexOf(current) + 1) % INTERP_CYCLE.size]
+        val next = nextInterp(current)
         return if (model.setInterp(clipId, tool.channels, ClipEditor.localFrame(clip, timelineFrame), next)) next else null
     }
 

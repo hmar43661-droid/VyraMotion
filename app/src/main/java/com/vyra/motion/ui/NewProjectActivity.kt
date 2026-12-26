@@ -97,6 +97,11 @@ class NewProjectActivity : AppCompatActivity() {
                 exportNote.text = getString(R.string.export_ok)
                 exportNote.setTextColor(ContextCompat.getColor(this, R.color.vyra_ok))
             }
+            DeviceInfo.ExportCheck.OK_IN_STEPS -> {
+                val support = DeviceInfo.encodeSupport(spec.width, spec.height, spec.fps)
+                exportNote.text = getString(R.string.export_ok_steps, support.width, support.height)
+                exportNote.setTextColor(ContextCompat.getColor(this, R.color.vyra_ok))
+            }
             DeviceInfo.ExportCheck.NO_ENCODER -> {
                 exportNote.text = getString(R.string.export_no_encoder)
                 exportNote.setTextColor(ContextCompat.getColor(this, R.color.vyra_warn))

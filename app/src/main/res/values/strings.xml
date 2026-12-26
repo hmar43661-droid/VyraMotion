@@ -25,7 +25,7 @@
     <string name="roadmap_p1">✓ Phase 1 · Foundation: native engine, GPU preview, playback clock, app shell</string>
     <string name="roadmap_p2">● Phase 2 · Editing (this build: photo import, layers, split, duplicate, delete, trim, undo/redo). Next: video import and saving projects</string>
     <string name="roadmap_p3">✓ Phase 3A · Animation: keyframes with stopwatch and diamond, easing, pivot, rotation in turns. Next: graph editor, transitions</string>
-    <string name="roadmap_p4">● Phase 4 · New editor: tile panel, Move &amp; Transform, keypad, calm-night theme (this build). Next: AE-style timeline, preview gizmo, graph editor · Phase 4.5: effects engine</string>
+    <string name="roadmap_p4">● Phase 4 · New editor (this build): tile panel, Move &amp; Transform, keypad, Null objects and linking, 3D layers with a camera, real motion blur, ease-curve editor. Next: preview gizmo, graph editor · Phase 4.5: effects engine</string>
     <string name="roadmap_p5">○ Phase 5 · AI: first steps</string>
     <string name="roadmap_p6">○ Phase 6 · The rest: masks, text, audio, export, optimization</string>
 
@@ -43,13 +43,14 @@
     <string name="summary_format">%1$d × %2$d · %3$d fps · %4$d s · %5$d frames</string>
     <string name="export_checking">Checking what this device can export…</string>
     <string name="export_ok">This device has a video encoder that can export this format.</string>
+    <string name="export_ok_steps">This device has a video encoder for this format. It works in fixed steps, so the exported file will use %1$d×%2$d pixels.</string>
     <string name="export_no_encoder">This device has no video encoder that supports this size and frame rate. You can still create the project, but choose a lower resolution or frame rate to be safe.</string>
     <string name="export_texture">This device GPU supports textures up to %1$d px, which is smaller than this project needs. Choose a lower resolution.</string>
     <string name="btn_create_project">Create project</string>
 
     <!-- ===== Editor ===== -->
     <string name="editor_meta">%1$d × %2$d · %3$d fps</string>
-    <string name="editor_scene_note">Empty timeline · tap + to import photos</string>
+    <string name="editor_scene_note">Empty timeline · tap + to add photos, a Null object or a camera</string>
     <string name="editor_importing">Importing %1$d…</string>
     <string name="editor_import_failed">%1$d file(s) could not be opened</string>
     <string name="editor_layers_full">All %1$d layers are in use at this position</string>
@@ -80,7 +81,7 @@
     <string name="cd_key_toggle">Add or remove a keyframe at the playhead</string>
     <string name="cd_key_ease">How the value moves to the next keyframe</string>
     <string name="prop_reset">Reset</string>
-    <string name="timeline_empty_hint">Tap Add to import photos</string>
+    <string name="timeline_empty_hint">Tap + to add a photo, a Null object or a camera</string>
     <string name="editor_error_native">The native engine could not be loaded, so the editor cannot start.\n\n%1$s</string>
     <string name="editor_error_gl">OpenGL ES 3 could not be started on this device. The preview cannot run.</string>
     <string name="editor_stats_playing">%1$s fps</string>
@@ -101,6 +102,11 @@
     <string name="settings_stats_desc">Show the measured preview frame rate on top of the picture.</string>
     <string name="settings_loop">Loop playback</string>
     <string name="settings_loop_desc">Start again from the beginning when playback reaches the end.</string>
+    <string name="settings_blur">Motion blur quality</string>
+    <string name="settings_blur_desc">How smooth the blur streaks are. Higher is smoother but asks more of the GPU. Playback uses fewer steps than a paused frame.</string>
+    <string name="blur_q_fast">Fast</string>
+    <string name="blur_q_balanced">Balanced</string>
+    <string name="blur_q_best">Best</string>
     <string name="settings_section_device">This device</string>
     <string name="settings_copy_report">Copy device report</string>
     <string name="settings_copied">Device report copied</string>
@@ -109,6 +115,56 @@
 
 
     <!-- Phase 4: layer panel, Move & Transform, keypad -->
+    <string name="tile_link">Link</string>
+    <string name="tile_3d">3D layer</string>
+    <string name="tile_blur">Motion blur</string>
+    <string name="prop_depth">Depth</string>
+    <string name="prop_dolly">Dolly</string>
+    <string name="prop_tilt">Tilt X</string>
+    <string name="prop_turn_y">Turn Y</string>
+    <string name="cam_tilt">Tilt</string>
+    <string name="cam_turn">Turn</string>
+    <string name="prop_zoom">Zoom</string>
+    <string name="prop_blur">Blur amount</string>
+    <string name="prop_pan_x">Pan X</string>
+    <string name="prop_pan_y">Pan Y</string>
+    <string name="prop_roll">Roll °</string>
+    <string name="ease_curve">Curve</string>
+    <string name="add_menu_title">Add to the timeline</string>
+    <string name="add_menu_photo">Photo</string>
+    <string name="add_menu_null">Null object</string>
+    <string name="add_menu_camera">Camera</string>
+    <string name="link_title">Follow which layer?</string>
+    <string name="link_none">Nothing (unlink)</string>
+    <string name="link_none_available">There is no layer this one can follow yet. Add a Null object first.</string>
+    <string name="link_done">Linked to %1$s</string>
+    <string name="link_cleared">Unlinked</string>
+    <string name="layer_split_children">Unlink the layers that follow this one before you split it</string>
+    <string name="layer_added_null">Null object added. Link a layer to it with the Link tile.</string>
+    <string name="layer_added_camera">Camera added. Layers are now 3D. Move the camera with Properties.</string>
+    <string name="layer_hidden">Layer hidden</string>
+    <string name="layer_followers_unlinked">Layers that followed it are unlinked</string>
+    <string name="import_no_picker">No app on this device can pick photos</string>
+    <string name="layer_shown">Layer shown</string>
+    <string name="blur_on">Motion blur on (180°). Change the amount in Properties.</string>
+    <string name="blur_off">Motion blur off</string>
+    <string name="three_d_on">3D layer on: Properties now has Depth, Tilt and Turn</string>
+    <string name="three_d_off">3D layer off</string>
+    <string name="cd_layer_eye">Show or hide the layer</string>
+    <string name="cd_key_curve">Edit the ease curve of this keyframe</string>
+    <string name="bezier_title">Ease curve</string>
+    <string name="dialog_apply">Apply</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="bezier_hint">Drag the two dots. The curve is the speed between this keyframe and the next one.</string>
+    <string name="bezier_preset_linear">Linear</string>
+    <string name="bezier_preset_ease">Ease</string>
+    <string name="bezier_preset_in">Slow start</string>
+    <string name="bezier_preset_out">Slow end</string>
+    <string name="bezier_preset_snap">Snap</string>
+    <string name="bezier_preset_back">Overshoot</string>
+    <string name="bezier_no_key">Add a keyframe first (tap the stopwatch), then edit its curve</string>
+    <string name="bezier_applied">Curve applied</string>
+    <string name="cd_curve_pad">Ease curve: drag the two dots</string>
     <string name="tile_split">Split</string>
     <string name="tile_trim_start">Trim start</string>
     <string name="tile_trim_end">Trim end</string>

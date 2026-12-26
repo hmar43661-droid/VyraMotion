@@ -11,6 +11,7 @@ internal fun easeLabelRes(interp: Interp): Int = when (interp) {
     Interp.EASE_IN -> R.string.ease_in
     Interp.EASE_OUT -> R.string.ease_out
     Interp.HOLD -> R.string.ease_hold
+    Interp.BEZIER -> R.string.ease_curve
 }
 
 /** Name of a property in a number box. */

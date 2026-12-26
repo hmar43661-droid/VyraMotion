@@ -70,6 +70,12 @@ class ChipRow @JvmOverloads constructor(
         select(selected, false)
     }
 
+    /** No chip is selected (the options act like buttons; none is the current one). */
+    fun clearSelection() {
+        selectedIndex = -1
+        for (chip in chips) chip.isSelected = false
+    }
+
     fun select(index: Int, notify: Boolean) {
         if (index < 0 || index >= chips.size) return
         selectedIndex = index

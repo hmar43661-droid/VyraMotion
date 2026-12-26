@@ -92,6 +92,17 @@ Java_com_vyra_motion_engine_NativeEngine_nativeRedraw(JNIEnv*, jobject, jlong ha
     if (Engine* engine = fromHandle(handle)) engine->requestRedraw();
 }
 
+JNIEXPORT void JNICALL
+Java_com_vyra_motion_engine_NativeEngine_nativeSetBlurQuality(JNIEnv*, jobject, jlong handle,
+                                                              jint playingSamples, jint stillSamples) {
+    if (Engine* engine = fromHandle(handle)) engine->setBlurQuality(playingSamples, stillSamples);
+}
+
+JNIEXPORT void JNICALL
+Java_com_vyra_motion_engine_NativeEngine_nativeSetGuideClip(JNIEnv*, jobject, jlong handle, jint clipId) {
+    if (Engine* engine = fromHandle(handle)) engine->setGuideClip(clipId);
+}
+
 // Fills out[0..4] = { frame, playing(0/1), durationFrames, renderFps*100, failed(0/1) }.
 // A plain array is used so reading the state every screen refresh creates no Java objects.
 JNIEXPORT void JNICALL
@@ -159,7 +170,7 @@ Java_com_vyra_motion_engine_NativeInfo_probeGlInfo(JNIEnv* env, jobject) {
 
 JNIEXPORT jstring JNICALL
 Java_com_vyra_motion_engine_NativeInfo_engineVersion(JNIEnv* env, jobject) {
-    return env->NewStringUTF("VyraEngine 0.3 (Phase 3A)");
+    return env->NewStringUTF("VyraEngine 0.5 (Phase 4B-2: Null, 3D camera, motion blur)");
 }
 
 }  // extern "C"

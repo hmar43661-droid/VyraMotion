@@ -1,5 +1,6 @@
 #include "engine/engine.h"
 
+#include <algorithm>
 #include <chrono>
 #include <utility>
 
@@ -114,6 +115,16 @@ void Engine::requestRedraw() {
     m_wake.notify_all();
 }
 
+void Engine::setBlurQuality(int playingSamples, int stillSamples) {
+    m_blurPlayingSamples = std::min(ClipRenderer::kMaxSamples, std::max(1, playingSamples));
+    m_blurStillSamples = std::min(ClipRenderer::kMaxSamples, std::max(1, stillSamples));
+    requestRedraw();
+}
+
+void Engine::setGuideClip(int clipId) {
+    if (m_guideClipId.exchange(clipId) != clipId) requestRedraw();
+}
+
 void Engine::setTimeline(std::shared_ptr<const Timeline> timeline) {
     std::lock_guard<std::mutex> lock(m_mutex);
     m_timeline = std::move(timeline);
@@ -171,6 +182,7 @@ void Engine::threadMain() {
         int fpsNum = 30;
         int fpsDen = 1;
         int64_t duration = 1;
+        bool playing = false;
         std::shared_ptr<const Timeline> timeline;
 
         {
@@ -205,6 +217,7 @@ void Engine::threadMain() {
             fpsNum = m_clock.fpsNum();
             fpsDen = m_clock.fpsDen();
             duration = m_clock.durationFrames();
+            playing = m_clock.playing();
             timeline = m_timeline;
             dirty = m_dirty;
             m_dirty = false;
@@ -240,7 +253,7 @@ void Engine::threadMain() {
         }
 
         if (glReady && m_egl.hasWindow() && (dirty || frame != lastRenderedFrame)) {
-            renderFrame(frame, fpsNum, fpsDen, duration, timeline.get());
+            renderFrame(frame, fpsNum, fpsDen, duration, timeline.get(), playing);
             lastRenderedFrame = frame;
         }
     }
@@ -259,7 +272,7 @@ void Engine::threadMain() {
 }
 
 void Engine::renderFrame(int64_t frame, int fpsNum, int fpsDen, int64_t durationFrames,
-                         const Timeline* timeline) {
+                         const Timeline* timeline, bool playing) {
     FrameContext fc;
     fc.frame = frame;
     fc.fpsNum = fpsNum;
@@ -268,6 +281,9 @@ void Engine::renderFrame(int64_t frame, int fpsNum, int fpsDen, int64_t duration
     fc.progress = durationFrames > 1
                       ? static_cast<double>(frame) / static_cast<double>(durationFrames - 1)
                       : 0.0;
+    fc.playing = playing;
+    fc.maxBlurSamples = playing ? m_blurPlayingSamples.load() : m_blurStillSamples.load();
+    fc.guideClipId = m_guideClipId.load();
 
     m_compositor.render(fc, timeline);
     m_presenter.present(m_compositor.target(), m_egl.surfaceWidth(), m_egl.surfaceHeight());

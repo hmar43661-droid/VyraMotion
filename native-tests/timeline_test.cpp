@@ -280,7 +280,7 @@ static void keyframe_errors_and_forward_compatibility() {
     CHECK(!Timeline::parse(base + "K clip=1 ch=x f=abc v=1\n", t, &err));
     CHECK(!Timeline::parse(base + "K clip=1 ch=x f=0 v=oops\n", t, &err));
     CHECK(!Timeline::parse(base + "K clip=1 f=0 v=1\n", t, &err));        // no channel
-    CHECK(!Timeline::parse("VYRA-TL 3\n", t, &err));                      // unknown version
+    CHECK(!Timeline::parse("VYRA-TL 9\n", t, &err));                      // unknown version
     // a channel or interpolation a newer app invented is ignored, not fatal
     CHECK(Timeline::parse(base + "K clip=1 ch=blurAmount f=0 v=1\nK clip=1 ch=x f=0 v=4 i=bounce\n", t, &err));
     const auto& xs = t.clips()[0].keys[static_cast<int>(vyra::Channel::PosX)];

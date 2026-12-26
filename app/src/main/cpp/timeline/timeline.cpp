@@ -78,6 +78,10 @@ const char* channelToken(Channel c) {
         case Channel::Rotation: return "rot";
         case Channel::PivotX:   return "px";
         case Channel::PivotY:   return "py";
+        case Channel::PosZ:     return "z";
+        case Channel::RotX:     return "rx";
+        case Channel::RotY:     return "ry";
+        case Channel::Zoom:     return "zoom";
         case Channel::Count:    break;
     }
     return "";
@@ -104,6 +108,10 @@ void channelRange(Channel c, double& lo, double& hi) {
         case Channel::Rotation: lo = -36000.0;  hi = 36000.0;  break;
         case Channel::PivotX:
         case Channel::PivotY:   lo = -10.0;     hi = 10.0;     break;
+        case Channel::PosZ:     lo = -100000.0; hi = 100000.0; break;
+        case Channel::RotX:
+        case Channel::RotY:     lo = -36000.0;  hi = 36000.0;  break;
+        case Channel::Zoom:     lo = 0.05;      hi = 50.0;     break;
         case Channel::Count:    lo = 0.0;       hi = 0.0;      break;
     }
 }
@@ -115,9 +123,58 @@ double easeCurve(Interp interp, double t) {
         case Interp::EaseIn:  return t * t;                           // starts slowly
         case Interp::EaseOut: return 1.0 - (1.0 - t) * (1.0 - t);   // ends slowly
         case Interp::Linear:
-        case Interp::Hold:    return t;
+        case Interp::Hold:
+        case Interp::Bezier:  return t;  // Bezier needs its control points: see segmentCurve()
     }
     return t;
+}
+
+double cubicBezierProgress(double x1, double y1, double x2, double y2, double x) {
+    if (x <= 0.0) return 0.0;
+    if (x >= 1.0) return 1.0;
+    const double cx = 3.0 * x1;
+    const double bx = 3.0 * (x2 - x1) - cx;
+    const double ax = 1.0 - cx - bx;
+    const double cy = 3.0 * y1;
+    const double by = 3.0 * (y2 - y1) - cy;
+    const double ay = 1.0 - cy - by;
+    auto sampleX = [&](double t) { return ((ax * t + bx) * t + cx) * t; };
+    auto sampleY = [&](double t) { return ((ay * t + by) * t + cy) * t; };
+    auto slopeX = [&](double t) { return (3.0 * ax * t + 2.0 * bx) * t + cx; };
+
+    // Newton's method first (fast); bisection when the slope is too flat to trust it.
+    double t = x;
+    bool solved = false;
+    for (int i = 0; i < 8; ++i) {
+        const double err = sampleX(t) - x;
+        if (std::fabs(err) < 1e-7) {
+            solved = true;
+            break;
+        }
+        const double d = slopeX(t);
+        if (std::fabs(d) < 1e-6) break;
+        t -= err / d;
+    }
+    if (!solved) {
+        double lo = 0.0;
+        double hi = 1.0;
+        t = x;
+        for (int i = 0; i < 64; ++i) {
+            const double err = sampleX(t);
+            if (std::fabs(err - x) < 1e-7) break;
+            if (x > err) lo = t; else hi = t;
+            t = (hi - lo) * 0.5 + lo;
+        }
+    }
+    return sampleY(t);
+}
+
+double segmentCurve(const Keyframe& key, double t) {
+    if (key.interp == Interp::Bezier) {
+        return cubicBezierProgress(key.bezier.x1, key.bezier.y1, key.bezier.x2, key.bezier.y2,
+                                   std::min(1.0, std::max(0.0, t)));
+    }
+    return easeCurve(key.interp, t);
 }
 
 float& ClipProps::ref(Channel c) {
@@ -130,6 +187,10 @@ float& ClipProps::ref(Channel c) {
         case Channel::Rotation: return rotation;
         case Channel::PivotX:   return pivotX;
         case Channel::PivotY:   return pivotY;
+        case Channel::PosZ:     return posZ;
+        case Channel::RotX:     return rotX;
+        case Channel::RotY:     return rotY;
+        case Channel::Zoom:     return zoom;
         case Channel::Count:    break;
     }
     return opacity;  // unreachable for valid channels
@@ -152,7 +213,7 @@ float valueAtKeys(const std::vector<Keyframe>& keys, double localFrame, float fa
     if (a.interp == Interp::Hold) return a.value;
     const double span = static_cast<double>(b.frame - a.frame);
     const double t = (localFrame - static_cast<double>(a.frame)) / span;
-    return static_cast<float>(a.value + (b.value - a.value) * easeCurve(a.interp, t));
+    return static_cast<float>(a.value + (b.value - a.value) * segmentCurve(a, t));
 }
 
 ClipProps Clip::propsAt(double localFrame) const {
@@ -162,6 +223,13 @@ ClipProps Clip::propsAt(double localFrame) const {
         const Channel c = static_cast<Channel>(i);
         p.ref(c) = valueAtKeys(keys[i], localFrame, props.get(c));
     }
+    // A curve that overshoots (bezier y outside 0..1) must not push these past what they can mean:
+    // more than 100 % opacity would burn the picture, a negative scale would mirror it, a lens
+    // outside its range breaks the camera maths. Positions and angles may overshoot freely.
+    p.opacity = std::min(1.0f, std::max(0.0f, p.opacity));
+    p.scaleX = std::max(0.0f, p.scaleX);
+    p.scaleY = std::max(0.0f, p.scaleY);
+    p.zoom = std::min(50.0f, std::max(0.05f, p.zoom));
     return p;
 }
 
@@ -193,8 +261,8 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
         if (line.empty() || line[0] == '#') continue;
 
         if (!sawHeader) {
-            if (line != "VYRA-TL 1" && line != "VYRA-TL 2") {
-                return fail(lineError(lineNo, "expected header 'VYRA-TL 1' or 'VYRA-TL 2'"));
+            if (line != "VYRA-TL 1" && line != "VYRA-TL 2" && line != "VYRA-TL 3") {
+                return fail(lineError(lineNo, "expected header 'VYRA-TL 1', 'VYRA-TL 2' or 'VYRA-TL 3'"));
             }
             sawHeader = true;
             continue;
@@ -222,9 +290,22 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
         } else if (kind == 'C') {
             const Fields f = splitFields(line);
             Clip c;
-            int64_t id = 0, media = 0, track = 0, start = 0, len = 0, in = 0;
+            int64_t id = 0, media = 0, track = 0, start = 0, len = 0, in = 0, parent = 0, vis = 1, td = 0;
             if (readInt64(f, "id", id) != Read::Ok) return fail(lineError(lineNo, "clip needs a numeric id="));
-            if (readInt64(f, "media", media) != Read::Ok) return fail(lineError(lineNo, "clip needs a numeric media="));
+            const auto kindField = f.find("kind");
+            if (kindField != f.end()) {
+                if (kindField->second == "null") c.kind = LayerKind::Null;
+                else if (kindField->second == "cam") c.kind = LayerKind::Camera;
+                // "media" and anything unknown: a picture layer
+            }
+            if (c.kind == LayerKind::Media) {
+                if (readInt64(f, "media", media) != Read::Ok) {
+                    return fail(lineError(lineNo, "clip needs a numeric media="));
+                }
+            }
+            if (readInt64(f, "parent", parent) == Read::Bad) return fail(lineError(lineNo, "parent= is not a number"));
+            if (readInt64(f, "vis", vis) == Read::Bad) return fail(lineError(lineNo, "vis= is not a number"));
+            if (readInt64(f, "td", td) == Read::Bad) return fail(lineError(lineNo, "td= is not a number"));
             if (readInt64(f, "start", start) != Read::Ok) return fail(lineError(lineNo, "clip needs a numeric start="));
             if (readInt64(f, "len", len) != Read::Ok) return fail(lineError(lineNo, "clip needs a numeric len="));
             if (readInt64(f, "track", track) == Read::Bad) return fail(lineError(lineNo, "track= is not a number"));
@@ -234,7 +315,10 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
             if (track < 0 || track > 63) return fail(lineError(lineNo, "track must be 0..63"));
 
             c.id = static_cast<int>(id);
-            c.mediaId = static_cast<int>(media);
+            c.mediaId = c.kind == LayerKind::Media ? static_cast<int>(media) : 0;
+            c.parentId = parent > 0 ? static_cast<int>(parent) : 0;
+            c.visible = vis != 0;
+            c.threeD = td != 0;
             c.track = static_cast<int>(track);
             c.startFrame = start;
             c.durationFrames = len;
@@ -252,6 +336,11 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
                 {"rot", &c.props.rotation, -36000.0, 36000.0},
                 {"px", &c.props.pivotX, -10.0, 10.0},
                 {"py", &c.props.pivotY, -10.0, 10.0},
+                {"z", &c.props.posZ, -100000.0, 100000.0},
+                {"rx", &c.props.rotX, -36000.0, 36000.0},
+                {"ry", &c.props.rotY, -36000.0, 36000.0},
+                {"zoom", &c.props.zoom, 0.05, 50.0},
+                {"mb", &c.shutterDeg, 0.0, 720.0},
             };
             for (const Opt& o : opts) {
                 double v = 0.0;
@@ -274,13 +363,44 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
             if (ch == f.end()) return fail(lineError(lineNo, "keyframe needs ch="));
             if (!channelFromToken(ch->second, channel)) continue;  // a property from a newer app: ignore
             Interp interp = Interp::Linear;
+            BezierCurve bezier;
             const auto it = f.find("i");
             if (it != f.end()) {
                 if (it->second == "hold") interp = Interp::Hold;
                 else if (it->second == "ease") interp = Interp::Ease;
                 else if (it->second == "in") interp = Interp::EaseIn;
                 else if (it->second == "out") interp = Interp::EaseOut;
+                else if (it->second == "bez") interp = Interp::Bezier;
                 // "lin" and anything unknown: straight line
+            }
+            if (interp == Interp::Bezier) {
+                const auto bz = f.find("bz");
+                if (bz != f.end()) {
+                    double n[4] = {0, 0, 0, 0};
+                    size_t pos = 0;
+                    bool ok = true;
+                    for (int i = 0; i < 4 && ok; ++i) {
+                        const size_t comma = bz->second.find(',', pos);
+                        const std::string part = bz->second.substr(
+                            pos, comma == std::string::npos ? std::string::npos : comma - pos);
+                        char* end = nullptr;
+                        errno = 0;
+                        const double v = std::strtod(part.c_str(), &end);
+                        ok = !part.empty() && end != part.c_str() && *end == '\0' && errno != ERANGE && std::isfinite(v);
+                        if (ok) n[i] = v;
+                        if (i < 3) {
+                            ok = ok && comma != std::string::npos;
+                            pos = comma == std::string::npos ? 0 : comma + 1;
+                        } else {
+                            ok = ok && comma == std::string::npos;  // exactly four numbers
+                        }
+                    }
+                    if (!ok) return fail(lineError(lineNo, "bz= needs four numbers: x1,y1,x2,y2"));
+                    bezier.x1 = clampf(n[0], 0.0, 1.0);
+                    bezier.y1 = clampf(n[1], -2.0, 3.0);
+                    bezier.x2 = clampf(n[2], 0.0, 1.0);
+                    bezier.y2 = clampf(n[3], -2.0, 3.0);
+                }
             }
             double lo = 0.0, hi = 0.0;
             channelRange(channel, lo, hi);
@@ -288,6 +408,7 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
             k.frame = frame;
             k.value = clampf(value, lo, hi);
             k.interp = interp;
+            k.bezier = bezier;
             pendingKeys.push_back({lineNo, static_cast<int>(clipId), channel, k});
         }
         // any other record letter: ignored on purpose (newer Kotlin, older engine)
@@ -295,15 +416,44 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
 
     if (!sawHeader) return fail("empty timeline text");
 
-    // Every clip must point at a known media item, and clip ids must be unique.
-    std::unordered_map<int, bool> seen;
-    for (const Clip& c : result.m_clips) {
-        if (result.m_media.find(c.mediaId) == result.m_media.end()) {
+    // Every picture layer must point at a known media item, and clip ids must be unique.
+    std::unordered_map<int, size_t> byId;
+    for (size_t i = 0; i < result.m_clips.size(); ++i) {
+        const Clip& c = result.m_clips[i];
+        if (c.kind == LayerKind::Media && result.m_media.find(c.mediaId) == result.m_media.end()) {
             return fail("clip " + std::to_string(c.id) + " uses unknown media " +
                         std::to_string(c.mediaId));
         }
-        if (!seen.emplace(c.id, true).second) {
+        if (!byId.emplace(c.id, i).second) {
             return fail("duplicate clip id " + std::to_string(c.id));
+        }
+    }
+
+    // Parenting: the parent must exist, must not be a camera, and the chain must end (no loops) within
+    // kMaxParentChain layers. A rejected timeline leaves the old one in place, so a bug on the Kotlin
+    // side shows up as an error message instead of an endless loop on the render thread.
+    for (const Clip& c : result.m_clips) {
+        if (c.parentId == 0) continue;
+        int length = 1;
+        const Clip* cursor = &c;
+        while (cursor->parentId != 0) {
+            const auto it = byId.find(cursor->parentId);
+            if (it == byId.end()) {
+                return fail("clip " + std::to_string(cursor->id) + " follows unknown parent " +
+                            std::to_string(cursor->parentId));
+            }
+            const Clip* parent = &result.m_clips[it->second];
+            if (parent->kind == LayerKind::Camera) {
+                return fail("clip " + std::to_string(cursor->id) + " cannot follow a camera");
+            }
+            if (parent->id == c.id) {
+                return fail("parent loop through clip " + std::to_string(c.id));
+            }
+            cursor = parent;
+            if (++length > kMaxParentChain) {
+                return fail("parent chain of clip " + std::to_string(c.id) + " is longer than " +
+                            std::to_string(kMaxParentChain));
+            }
         }
     }
 
@@ -345,6 +495,7 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
         if (a.track != b.track) return a.track < b.track;
         return a.startFrame < b.startFrame;
     });
+    for (size_t i = 0; i < result.m_clips.size(); ++i) result.m_clipIndex[result.m_clips[i].id] = i;
 
     out = std::move(result);
     return true;
@@ -353,6 +504,21 @@ bool Timeline::parse(const std::string& text, Timeline& out, std::string* error)
 const MediaInfo* Timeline::findMedia(int id) const {
     const auto it = m_media.find(id);
     return it == m_media.end() ? nullptr : &it->second;
+}
+
+const Clip* Timeline::findClip(int id) const {
+    const auto it = m_clipIndex.find(id);
+    return it == m_clipIndex.end() ? nullptr : &m_clips[it->second];
+}
+
+const Clip* Timeline::activeCamera(double frame) const {
+    for (auto it = m_clips.rbegin(); it != m_clips.rend(); ++it) {  // topmost layer first
+        const Clip& c = *it;
+        if (c.kind != LayerKind::Camera || !c.visible) continue;
+        const double start = static_cast<double>(c.startFrame);
+        if (frame >= start && frame < start + static_cast<double>(c.durationFrames)) return &c;
+    }
+    return nullptr;
 }
 
 int64_t Timeline::endFrame() const {
@@ -364,6 +530,7 @@ int64_t Timeline::endFrame() const {
 void Timeline::evaluate(double frame, int fpsNum, int fpsDen, std::vector<ActiveClip>& out) const {
     const double secondsPerFrame = fpsNum > 0 ? static_cast<double>(fpsDen) / fpsNum : 0.0;
     for (const Clip& c : m_clips) {
+        if (c.kind != LayerKind::Media || !c.visible) continue;  // Nulls and Cameras are never drawn
         const double start = static_cast<double>(c.startFrame);
         if (frame < start || frame >= start + static_cast<double>(c.durationFrames)) continue;
         ActiveClip a;

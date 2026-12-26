@@ -61,9 +61,9 @@ These are in the roadmap; no screen is added for them until they work.
 | Step | Content | Engine change? | Tests |
 |---|---|---|---|
 | 4B-1 (done) | Calm-night theme | no | resource checker, compile |
-| 4B-2 | Layer header (eye / lock / colour / name), expandable property rows with key diamonds | **eye**: model flag `hidden` per track → new protocol line → compositor skip. Lock and colour: model only | JUnit (model, protocol text), native protocol parse + compositor test, GL pixel test for hidden layer |
+| 4B-2 (done, see `docs/ROADMAP.md`) | Delivered: eye, Null objects + linking, 3D camera, Motion Blur, bezier curve pad, scrolling lanes. Still open from the original plan: lock, colour label, expandable property rows (moved to 4B-3). Original plan: layer header (eye / lock / colour / name), expandable property rows with key diamonds | **eye**: model flag `hidden` per track → new protocol line → compositor skip. Lock and colour: model only | JUnit (model, protocol text), native protocol parse + compositor test, GL pixel test for hidden layer |
 | 4B-3 | Preview gizmo | no (pure Kotlin box maths) | parity test: gizmo corners = engine quad corners |
-| 4B-4 | Graph Editor, bottom-panel tabs | **yes**: cubic-bezier easing key (`x1 y1 x2 y2`) in protocol, C++ evaluator, Kotlin evaluator | random parity Kotlin ↔ C++ (as for the existing easings), pixel test |
+| 4B-4 | Graph Editor, bottom-panel tabs | The cubic-bezier key (`bz=x1,y1,x2,y2`) and both evaluators already exist since 4B-2; what is left is the graph view | random parity Kotlin ↔ C++ (as for the existing easings), pixel test |
 | 4.5 | Effect engine: render targets, JSON-described effects, Effect Controls, browser, presets, Motion Blur, Shake | **yes** | per-effect pixel tests, parameter keyframe parity |
 | 5 | AI (first steps) – scope agreed with the owner first (AbsentMotion ships depth, cut-out and denoise models; evaluate what is feasible on mid-range phones) | yes | to be defined |
 | 6 | 2B video / audio / saving, wide-screen workspace, masks, blend modes, text, export | yes | per feature |

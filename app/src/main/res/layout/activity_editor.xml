@@ -74,6 +74,15 @@
             android:textSize="12sp" />
 
         <ImageView
+            android:id="@+id/btnLayerEye"
+            style="@style/Widget.Vyra.IconButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="@string/cd_layer_eye"
+            android:src="@drawable/ic_eye"
+            android:visibility="gone" />
+
+        <ImageView
             android:id="@+id/btnLayerDuplicate"
             style="@style/Widget.Vyra.IconButton"
             android:layout_width="44dp"

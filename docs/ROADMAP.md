@@ -3,7 +3,7 @@
 Rule of this file: **a feature is marked "Works" only after it was implemented AND tested.** Nothing
 appears in the app's menus before it works. "Planned" means it is not built yet.
 
-## Where the app is now: Phase 4B-1 (build 0.4.1)
+## Where the app is now: Phase 4B-2 (build 0.5.0)
 
 Phase 4 is the new editor look, merging the owner's two reference apps (Alight Motion + Node Video);
 see `docs/UI_REFERENCE.md`. Phase 4A is the first half: the bottom tile panel, Move & Transform with
@@ -11,6 +11,12 @@ touch tools, Opacity, the keypad, undo/redo in the transport row and the "+" but
 
 | Area | Status |
 |---|---|
+| **Null objects and linking (4B-2)**: "+" → Null object; any layer can follow another (Link tile; chain of up to 8, no loops, a camera cannot be followed); the child inherits position, scale, rotation and 3D of its parents; a selected Null is marked in the preview (rose square with a cross) | Works in tests: layer maths (position, scale, rotation, pivot, 3D, chains, loops, 43 native tests), the marker on real pixels (39 GPU checks), Kotlin model rules. Never seen on a phone yet |
+| **3D layers and 3D camera (4B-2)**: "+" → Camera; 3D tile per layer; Z position, X/Y tilt for layers; pan, dolly, tilt, turn, roll, zoom for the camera (orbit camera, 50 mm lens); a camera may follow a Null | Works in tests (projection maths against hand-computed values, 3D far-to-near ordering on real pixels). Never seen on a phone yet |
+| **Motion Blur (4B-2)**: Blur tile per layer; real sub-frame sampling of the whole transform (parents, 3D, camera included), shutter angle, quality Fast / Balanced / Best in Settings | Works in tests (blur streak length and symmetry on real pixels, sampled path equals the plain path when nothing moves). Needs the owner's check for speed on the phone |
+| **Curve editor (4B-2)**: tap the curve icon on a key → two-handle cubic-bezier pad + presets (Linear, Ease, Slow start, Slow end, Snap, Overshoot); curves can overshoot for position / rotation, opacity is held between 0 and 100 %, scale at 0 or more, lens in range | Works in tests (Kotlin and C++ give the same value for 1210 sampled points, all key types) |
+| **Layer eye, timeline lanes (4B-2)**: show / hide a layer; the timeline scrolls up and down when there are more lanes than fit; Null bars rose, camera bars blue, link dot on linked layers | Logic tested; touch feel not seen on a phone |
+| **Export check (fix)**: encoders that only take sizes in steps of 16 (1080 → 1088) are now recognised, so New Project no longer warns for 1080p30 on such phones | Logic tested (encoder maths); the device report lists every encoder with its answer |
 | **Calm-night theme (4B-1)**: new palette on every screen, gold keyframe controls, frost-teal video clips; V logo unchanged | Colours only. Compiles; resource checker passes; contrast of text on filled buttons calculated (≥ 4.5:1 for white on `vyra_violet_deep`). Not yet seen on a phone |
 | Native engine, GPU preview, playback clock | Works (Phase 1, built in CI, GPU test on software OpenGL ES) |
 | Import **photos** from the gallery (several at once), EXIF rotation, up to 2048 px | Works (decoding runs on the phone; picture upload and drawing are tested on software OpenGL ES) |
@@ -24,8 +30,8 @@ touch tools, Opacity, the keypad, undo/redo in the transport row and the "+" but
 | **Video import and playback** | **Planned – Phase 2B** (needs a real phone to test the decoder) |
 | Saving / reopening projects | Planned – Phase 2B |
 | Speed change | Planned – with video |
-| Preview gizmo, layer eye toggle, timeline track headers | Planned – Phase 4B |
-| **Effects, Motion Blur, Shake** | **Not built yet** – Phase 4.5 / later |
+| Preview gizmo (drag directly in the picture), timeline track headers (lock, colour label), expandable property rows | Planned – Phase 4B-3 |
+| **Effects, Shake** (Motion Blur is built, see above) | **Not built yet** – Phase 4.5 / later |
 
 Not verified on a real phone yet: everything that needs a real GPU driver or real touch input. The
 app prints a device report (Settings → Copy device report) so problems can be diagnosed from text.
@@ -41,10 +47,10 @@ app prints a device report (Settings → Copy device report) so problems can be 
 | 3B | Graph editor for easing curves, Link To, Border (Clamp/Extend/Mirror), transitions between clips | Planned |
 | **4A** | **New editor UI, part 1**: tile panel, Move & Transform, Opacity, keypad, top bar, transport, "+" | **This build** (logic tested; needs the owner's check on a phone) |
 | 4B-1 | Calm-night theme (see `docs/HYBRID_UI_PLAN.md`) | **This build** |
-| 4B-2 | Timeline in the After Effects style: layer header with eye (engine change), lock and colour label (UI), expandable property rows with keyframe diamonds | Planned – next |
+| 4B-2 | Null objects + linking, 3D layers + 3D camera, Motion Blur, curve editor, layer eye, scrolling lanes | **This build** (logic and GPU-pixel tested; needs the owner's check on a phone) |
 | 4B-3 | Preview gizmo (drag / scale / rotate directly in the picture); box maths parity-tested against the engine | Planned |
-| 4B-4 | Graph Editor: value graph with real cubic-bezier easing (new key type in the protocol, C++ and Kotlin with parity tests), then a speed graph; bottom-panel tabs appear here (Tools / Props / Graph) | Planned |
-| 4.5 | **Effect engine**: ping-pong render targets, data-driven shaders with auto-generated controls, per-layer stack (enable / reorder / remove), keyframed effect parameters, presets, **Effects tile + searchable, categorised browser with live thumbnails** (tabs Lighten, Blur, Distort, Nature, Displacement, Glitch, Stylize, 3D, RGB). First batch: Gaussian / Directional / Radial blur, Glow, Chromatic Aberration, RGB Split, Glitch, colour tools, then **Motion Blur** (one tap, samples the real transform at sub-frame times) and **Shake** | Planned |
+| 4B-4 | Graph Editor: value graph on top of the cubic-bezier keys that exist since 4B-2 (the curve pad is the first half), then a speed graph; bottom-panel tabs appear here (Tools / Props / Graph) | Planned |
+| 4.5 | **Effect engine**: ping-pong render targets, data-driven shaders with auto-generated controls, per-layer stack (enable / reorder / remove), keyframed effect parameters, presets, **Effects tile + searchable, categorised browser with live thumbnails** (tabs Lighten, Blur, Distort, Nature, Displacement, Glitch, Stylize, 3D, RGB). First batch: Gaussian / Directional / Radial blur, Glow, Chromatic Aberration, RGB Split, Glitch, colour tools, then **Shake** (Motion Blur already exists since 4B-2, per layer) | Planned |
 | 5 | **AI (first steps)** – scope to be agreed with the owner before it is built | Planned |
 | 6 | The rest: CC colour tools, masks, time effects (Echo, Time Displacement, Twixtor-style interpolation), text, audio, export (MediaCodec encoder), release polish | Planned |
 
@@ -97,15 +103,16 @@ Node Video 8.9.2 (see `docs/NODE_VIDEO_REFERENCE.md`) uses different tabs (Light
 Nature, Displacement, Glitch, Stylize, 3D, RGB) and is now the reference for the effect menu. Not
 shown in the recording: the controls of each single effect, and the AI / Fill / Audio Effect menus.
 
-## S_Shake and Motion Blur (Phase 4.5)
+## S_Shake (Phase 4.5) and Motion Blur (built in 4B-2)
 
 - **S_Shake**: X/Y random shake (amplitude, frequency), X/Y wave (amplitude, frequency), Z zoom shake,
   rotation/tilt shake, random seed, edge wrapping options, quick and high-quality blur modes, blur
   length, motion blur integration. The shake is a deterministic function of (time, seed), so it is
   identical in preview and export.
-- **One-tap Motion Blur**: the engine evaluates the clip's transform (position, scale, rotation,
+- **One-tap Motion Blur (built, 4B-2)**: the engine evaluates the clip's transform (position, scale, rotation,
   shake) at several sub-frame times inside the shutter interval and averages the renders, so the
   blur follows the real movement and cannot ghost. Shutter angle and sample count are adjustable;
   the one-tap button picks both automatically from how fast the clip moves. `Timeline::evaluate`
   already accepts fractional frames for this purpose.
-- Both depend on keyframes (done, Phase 3A) and the effect stack (Phase 4.5).
+- Motion Blur needs only keyframes and the layer maths, so it did not wait for the effect stack; Shake will be an effect (Phase 4.5).
+- How Motion Blur works today: one box-filter average of the layer drawn at sub-frame times inside the shutter window (default 180°, per layer 0–720°); the number of samples follows how many pixels the layer travels, capped at 32 (12 while playing; Settings → Fast / Balanced / Best). It uses the real transform including parents, 3D and the camera, so camera moves blur the picture too.

@@ -30,7 +30,7 @@
 
         <activity
             android:name=".ui.EditorActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection|colorMode"
             android:exported="false"
             android:screenOrientation="portrait" />
 

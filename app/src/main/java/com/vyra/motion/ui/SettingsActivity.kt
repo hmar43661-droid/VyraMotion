@@ -11,11 +11,13 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.vyra.motion.R
 import com.vyra.motion.data.AppPrefs
+import com.vyra.motion.data.BlurQuality
 import com.vyra.motion.engine.DeviceInfo
 import com.vyra.motion.engine.NativeInfo
+import com.vyra.motion.ui.views.ChipRow
 
 /**
- * Settings: the two editor preferences that the editor really uses, plus a device report with the
+ * Settings: the editor preferences that the editor really uses (stats overlay, loop, motion blur quality), plus a device report with the
  * real GPU and encoder facts that can be copied into a bug report.
  */
 class SettingsActivity : AppCompatActivity() {
@@ -36,6 +38,14 @@ class SettingsActivity : AppCompatActivity() {
         val switchLoop = findViewById<MaterialSwitch>(R.id.switchLoop)
         switchLoop.isChecked = prefs.loopPlayback
         switchLoop.setOnCheckedChangeListener { _, checked -> prefs.loopPlayback = checked }
+
+        val blurChips = findViewById<ChipRow>(R.id.blurQualityChips)
+        blurChips.chipHeightDp = 40
+        blurChips.setOptions(
+            listOf(getString(R.string.blur_q_fast), getString(R.string.blur_q_balanced), getString(R.string.blur_q_best)),
+            prefs.blurQuality.ordinal
+        )
+        blurChips.onSelected = { index -> prefs.blurQuality = BlurQuality.fromIndex(index) }
 
         val deviceText = findViewById<TextView>(R.id.deviceInfoText)
         report = DeviceInfo.report(this, DeviceInfo.cachedSnapshot())

@@ -3,7 +3,7 @@
 Professional video editing and motion graphics for Android. The picture is produced by a native
 **C++ engine (OpenGL ES 3)**; Kotlin only provides the Android screens around it.
 
-**Current state: Phase 4A – photo editing with keyframe animation and the new Alight-Motion-style editor panels.** The full list of what works, what is planned, and the
+**Current state: Phase 4B-2 (build 0.5.0) – photo editing with keyframe animation, Null objects and linking, 3D layers with a 3D camera, Motion Blur and a curve editor.** The full list of what works, what is planned, and the
 requested effect catalogue with honest status is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
@@ -40,8 +40,8 @@ Each of these arrives in the phase listed in the table below.
 | 1 Foundation | Engine core, render loop, JNI bridge, app shell, build + CI |
 | 2 Editing | 2A (this build): photos, layers, transform, trim / split / duplicate, undo. 2B: video decode, project save + Project Management screen |
 | 3 Animation | 3A (done): keyframes, easing, pivot, Properties panel. 3B: Graph Editor (curves) |
-| 4A / 4B New editor UI | 4A (this build): tile panel, Move & Transform, Opacity, keypad. 4B: preview gizmo, layer eye toggle, track headers |
-| 4.5 Effects | GPU effect engine, effect stack, Effects browser, Motion Blur, Shake |
+| 4A / 4B New editor UI | 4A (done): tile panel, Move & Transform, Opacity, keypad. 4B-2 (this build): Null objects + linking, 3D camera, Motion Blur, curve editor, layer eye, scrolling lanes. 4B-3 / 4B-4 next: preview gizmo, graph editor |
+| 4.5 Effects | GPU effect engine, effect stack, Effects browser, Shake (Motion Blur is already in 4B-2) |
 | 5 AI | First AI features (scope to be agreed) |
 | 6 The rest | Masking, text, audio, time effects, export (MediaCodec), optimisation, release build |
 

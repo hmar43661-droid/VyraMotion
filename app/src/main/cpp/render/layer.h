@@ -15,6 +15,9 @@ struct FrameContext {
     int height = 0;
     int fpsNum = 30;           // composition frame rate as a fraction (30000/1001 = 29.97)
     int fpsDen = 1;
+    bool playing = false;      // the preview is running (the engine may lower motion blur quality)
+    int maxBlurSamples = 32;   // upper limit of motion blur samples per layer (1 = no blur)
+    int guideClipId = 0;       // the selected Null object to mark in the preview (0 = none); never part of an export
 };
 
 // Anything that can be drawn into the composition: a video, an image, text, a shape, an

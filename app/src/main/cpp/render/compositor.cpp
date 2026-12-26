@@ -1,6 +1,9 @@
 #include "render/compositor.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
 
 #include "core/log.h"
 #include "render/shader_layer.h"
@@ -15,6 +18,36 @@ constexpr int kMaxPreviewLongSide = 1920;
 
 // Quads are drawn this many pixels larger than the picture so the edge can fade smoothly.
 constexpr float kEdgeMarginPx = 1.0f;
+
+// The marker of a selected Null object is a small picture kept in the texture store under this id
+// (real picture ids start at 1). It is a square outline with a faint fill and a cross in the middle.
+constexpr int kGuideTextureId = -7;
+constexpr int kGuideTexturePx = 128;
+// Its side, as a fraction of the shorter side of the render target.
+constexpr double kGuideSizeFraction = 0.15;
+
+// Premultiplied RGBA, first row = top. Rose, like a Null bar on the timeline.
+void buildGuidePixels(std::vector<uint8_t>& out) {
+    const int n = kGuideTexturePx;
+    out.assign(static_cast<size_t>(n) * n * 4, 0);
+    const double centre = (n - 1) * 0.5;
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            const int edge = std::min(std::min(x, y), std::min(n - 1 - x, n - 1 - y));
+            const double dx = std::abs(x - centre);
+            const double dy = std::abs(y - centre);
+            const bool cross = (dx <= 1.5 && dy <= 24.0) || (dy <= 1.5 && dx <= 24.0);
+            const bool dot = dx * dx + dy * dy <= 25.0;
+            double alpha = 0.12;                    // faint fill
+            if (edge < 5 || cross || dot) alpha = 1.0;
+            uint8_t* px = &out[(static_cast<size_t>(y) * n + x) * 4];
+            px[0] = static_cast<uint8_t>(255.0 * alpha + 0.5);
+            px[1] = static_cast<uint8_t>(143.0 * alpha + 0.5);
+            px[2] = static_cast<uint8_t>(180.0 * alpha + 0.5);
+            px[3] = static_cast<uint8_t>(255.0 * alpha + 0.5);
+        }
+    }
+}
 
 // Layer 1: animated deep-violet to electric-blue gradient (opaque background).
 const char* const kBackgroundShader = R"(
@@ -58,6 +91,9 @@ vec4 shade(vec2 uv) {
 
 bool Compositor::init() {
     buildDiagnosticScene();
+    std::vector<uint8_t> guide;
+    buildGuidePixels(guide);
+    m_textures.queueImage(kGuideTextureId, kGuideTexturePx, kGuideTexturePx, guide.data());
     return !m_layers.empty() && m_clipRenderer.init();
 }
 
@@ -130,25 +166,172 @@ void Compositor::render(const FrameContext& frame, const Timeline* timeline) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
+void Compositor::drawPlain(const ActiveClip& a, const TextureStore::Entry& tex, const FrameContext& ctx) {
+    const ClipProps& p = a.props;  // keyframes already applied for this frame
+    if (p.opacity <= 0.f) return;
+    // Positions are stored in PROJECT pixels (a 4K project has 3840 px across). The preview target can
+    // be smaller (capped at 1920), so scale them to the target; the picture then looks identical.
+    const float pixelScale = m_projectWidth > 0 ? static_cast<float>(ctx.width) / m_projectWidth : 1.f;
+    const QuadGeometry quad = buildQuad(ctx.width, ctx.height, tex.width, tex.height,
+                                        p.posX * pixelScale, p.posY * pixelScale, p.scaleX, p.scaleY, p.rotation,
+                                        kEdgeMarginPx, p.pivotX, p.pivotY);
+    m_clipRenderer.draw(tex, quad, p.opacity);
+}
+
+// A layer that follows a parent, lives in 3D or has motion blur: the picture is the average of one or
+// more samples in time (one sample = no blur), each sample being the layer's full transform at that
+// moment: its own animation, its parents' animation and the camera.
+void Compositor::drawSampled(const ActiveClip& a, const TextureStore::Entry& tex, const FrameContext& ctx,
+                             const RenderSetup& setup, const Timeline& timeline) {
+    const Clip& clip = *a.clip;
+    const double frame = static_cast<double>(ctx.frame);
+
+    int count = 1;
+    if (clip.shutterDeg > 0.0f) {
+        count = blurSampleCount(blurTravelPx(timeline, clip, a.media, frame, setup), ctx.maxBlurSamples);
+    }
+    const double start = static_cast<double>(clip.startFrame);
+    const double end = start + static_cast<double>(clip.durationFrames);
+
+    m_samples.clear();
+    double left = 1e30, top = 1e30, right = -1e30, bottom = -1e30;
+    bool wholeTarget = false;
+    for (int k = 0; k < count; ++k) {
+        const double t = blurSampleTime(frame, k, count, clip.shutterDeg);
+        if (t < start || t >= end) continue;  // the layer is not there at this moment (still counts as 1/count)
+        const ClipProps props = clip.propsAt(t - start);
+        if (props.opacity <= 0.f) continue;
+        const CameraView camera = clip.threeD ? cameraAt(timeline, t, setup) : defaultCamera(setup);
+        const LayerProjection projection = projectLayer(timeline, clip, a.media, t, setup, camera);
+        if (!projection.ok) continue;
+
+        ClipRenderer::Sample sample;
+        if (!shaderHomography(projection.toPixels, setup, sample.h)) continue;
+        sample.weight = props.opacity / static_cast<float>(count);
+        m_samples.push_back(sample);
+
+        double corners[8];
+        if (projectCorners(projection.toPixels, corners)) {
+            for (int i = 0; i < 4; ++i) {
+                left = std::min(left, corners[i * 2]);
+                right = std::max(right, corners[i * 2]);
+                top = std::min(top, corners[i * 2 + 1]);
+                bottom = std::max(bottom, corners[i * 2 + 1]);
+            }
+        } else {
+            wholeTarget = true;  // reaches past the camera plane: it can cover the whole screen
+        }
+    }
+    if (m_samples.empty()) return;
+
+    double rect[4] = {0.0, 0.0, static_cast<double>(ctx.width), static_cast<double>(ctx.height)};
+    if (!wholeTarget) {
+        rect[0] = std::max(0.0, std::floor(left) - 2.0);
+        rect[1] = std::max(0.0, std::floor(top) - 2.0);
+        rect[2] = std::min(static_cast<double>(ctx.width), std::ceil(right) + 2.0);
+        rect[3] = std::min(static_cast<double>(ctx.height), std::ceil(bottom) + 2.0);
+        if (rect[2] <= rect[0] || rect[3] <= rect[1]) return;  // entirely off screen
+    }
+    m_clipRenderer.drawSampled(tex, m_samples.data(), static_cast<int>(m_samples.size()), rect, ctx.width, ctx.height);
+}
+
+// A square marker at the selected Null object (a Null draws nothing, so without it nobody could see where it is).
+// Drawn last and sharp (one sample, no motion blur); only while the Null is on the timeline at this frame.
+void Compositor::drawGuide(const FrameContext& ctx, const RenderSetup& setup, const Timeline& timeline) {
+    if (ctx.guideClipId == 0 || !m_clipRenderer.sampledPathAvailable()) return;
+    const Clip* clip = timeline.findClip(ctx.guideClipId);
+    if (clip == nullptr || clip->kind != LayerKind::Null) return;
+    const double frame = static_cast<double>(ctx.frame);
+    const double start = static_cast<double>(clip->startFrame);
+    if (frame < start || frame >= start + static_cast<double>(clip->durationFrames)) return;
+    const TextureStore::Entry* tex = m_textures.find(kGuideTextureId);
+    if (tex == nullptr) return;
+
+    const CameraView camera = clip->threeD ? cameraAt(timeline, frame, setup) : defaultCamera(setup);
+    const double size = kGuideSizeFraction * std::min(setup.targetW, setup.targetH);
+    const LayerProjection projection = projectGuide(timeline, *clip, frame, setup, camera, size);
+    if (!projection.ok) return;
+
+    ClipRenderer::Sample sample;
+    if (!shaderHomography(projection.toPixels, setup, sample.h)) return;
+    sample.weight = 1.0f;
+
+    double rect[4] = {0.0, 0.0, static_cast<double>(ctx.width), static_cast<double>(ctx.height)};
+    double corners[8];
+    if (projectCorners(projection.toPixels, corners)) {
+        double left = corners[0], right = corners[0], top = corners[1], bottom = corners[1];
+        for (int i = 1; i < 4; ++i) {
+            left = std::min(left, corners[i * 2]);
+            right = std::max(right, corners[i * 2]);
+            top = std::min(top, corners[i * 2 + 1]);
+            bottom = std::max(bottom, corners[i * 2 + 1]);
+        }
+        rect[0] = std::max(0.0, std::floor(left) - 2.0);
+        rect[1] = std::max(0.0, std::floor(top) - 2.0);
+        rect[2] = std::min(static_cast<double>(ctx.width), std::ceil(right) + 2.0);
+        rect[3] = std::min(static_cast<double>(ctx.height), std::ceil(bottom) + 2.0);
+        if (rect[2] <= rect[0] || rect[3] <= rect[1]) return;  // entirely off screen
+    }
+    m_clipRenderer.drawSampled(*tex, &sample, 1, rect, ctx.width, ctx.height);
+}
+
 void Compositor::drawClips(const FrameContext& ctx, const Timeline& timeline) {
     m_active.clear();
     timeline.evaluate(static_cast<double>(ctx.frame), ctx.fpsNum, ctx.fpsDen, m_active);
 
-    // Positions are stored in PROJECT pixels (a 4K project has 3840 px across). The preview target can
-    // be smaller (capped at 1920), so scale them to the target; the picture then looks identical.
-    const float pixelScale = m_projectWidth > 0 ? static_cast<float>(ctx.width) / m_projectWidth : 1.f;
+    RenderSetup setup;
+    setup.targetW = ctx.width;
+    setup.targetH = ctx.height;
+    setup.projectW = m_projectWidth > 0 ? m_projectWidth : ctx.width;
+    setup.projectH = m_projectHeight > 0 ? m_projectHeight : ctx.height;
 
-    for (const ActiveClip& a : m_active) {
-        const ClipProps& p = a.props;  // keyframes already applied for this frame
-        if (a.media == nullptr || p.opacity <= 0.f) continue;
+    // Draw order: bottom layer first. Inside a run of consecutive 3D layers the farthest one goes first,
+    // so a layer pushed back in depth ends up behind a layer in front of it whatever their track order.
+    const size_t n = m_active.size();
+    m_order.resize(n);
+    m_depth.assign(n, 0.0);
+    const double frame = static_cast<double>(ctx.frame);
+    CameraView camera = defaultCamera(setup);
+    bool cameraReady = false;
+    for (size_t i = 0; i < n; ++i) {
+        m_order[i] = i;
+        const ActiveClip& a = m_active[i];
+        if (a.clip->threeD && a.media != nullptr) {
+            if (!cameraReady) {
+                camera = cameraAt(timeline, frame, setup);
+                cameraReady = true;
+            }
+            const LayerProjection p = projectLayer(timeline, *a.clip, a.media, frame, setup, camera);
+            m_depth[i] = p.ok ? p.depth : 0.0;
+        }
+    }
+    for (size_t i = 0; i < n;) {
+        if (!m_active[i].clip->threeD) {
+            ++i;
+            continue;
+        }
+        size_t j = i;
+        while (j < n && m_active[j].clip->threeD) ++j;
+        std::stable_sort(m_order.begin() + static_cast<std::ptrdiff_t>(i), m_order.begin() + static_cast<std::ptrdiff_t>(j),
+                         [this](size_t x, size_t y) { return m_depth[x] > m_depth[y]; });
+        i = j;
+    }
+
+    for (size_t index : m_order) {
+        const ActiveClip& a = m_active[index];
+        if (a.media == nullptr) continue;
         const TextureStore::Entry* tex = m_textures.find(a.media->id);
         if (tex == nullptr) continue;  // picture not uploaded (yet): draw nothing for this clip
 
-        const QuadGeometry quad = buildQuad(ctx.width, ctx.height, tex->width, tex->height,
-                                            p.posX * pixelScale, p.posY * pixelScale, p.scaleX, p.scaleY, p.rotation, kEdgeMarginPx,
-                                            p.pivotX, p.pivotY);
-        m_clipRenderer.draw(*tex, quad, p.opacity);
+        const Clip& clip = *a.clip;
+        const bool needsSampling = clip.threeD || clip.parentId != 0 || clip.shutterDeg > 0.0f;
+        if (needsSampling && m_clipRenderer.sampledPathAvailable()) {
+            drawSampled(a, *tex, ctx, setup, timeline);
+        } else {
+            drawPlain(a, *tex, ctx);  // also the safety net when the driver refused the sampled shader
+        }
     }
+    drawGuide(ctx, setup, timeline);
 }
 
 }  // namespace vyra

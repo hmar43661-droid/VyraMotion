@@ -18,7 +18,7 @@ real phone is marked.
 | Alight Motion | Rotate = dial with the angle in the middle | Built (4A) – `DialView` (turns × degrees, several full turns) |
 | Alight Motion | Tap a number → numeric keypad replaces the panel | Built (4A) – `KeypadPanel` |
 | Alight Motion | Floating **+** button on the timeline to add media | Built (4A) – photos only for now |
-| Alight Motion | Eye toggle per layer, layer thumbnails in the track header | **Planned 4B** (needs a "layer hidden" flag in the model, the protocol and the engine) |
+| Alight Motion | Eye toggle per layer | **Built in 4B-2** (eye button in the top bar, `vis=` in the protocol, hidden layers drawn dim on the timeline). Thumbnails in the track header: planned |
 | Alight Motion | Direct gizmo in the preview (drag, pinch, rotate the picture) | **Planned 4B** |
 | Alight Motion | Effects browser (search + categories), presets screen, Add sheet | **Planned 4.5** (needs the effect engine first) |
 | Node Video | Keyframe stopwatch / diamond / previous-next buttons next to each property | Built (3A, now also inside Move & Transform) |
@@ -107,7 +107,6 @@ Back button chain (system back or the panel's own back arrow): keypad → sub-pa
 0. (done in 4B-1) calm-night theme, gold keyframe controls.
 1. Preview **gizmo**: bounding box around the selected clip with drag / corner scale / rotate handle. The
    box maths is pure Kotlin with a test that it matches the engine's quad.
-2. **Layer eye toggle** (hide a layer): model flag → protocol line → compositor skips it; tested in JUnit,
-   native tests and the GL pixel test.
+2. (done in 4B-2) **Layer eye toggle**, **Null objects + Link**, **3D camera**, **Motion Blur**, **curve editor**. The layer tile panel is now 3×3: Split, Trim start, Trim end, Move & Transform, Opacity, Properties, Link, 3D, Blur (a Null has no Opacity or Blur tile; a camera only Split, Trims, Properties and Link).
 3. Timeline track headers (thumbnail, name, eye) in the Alight Motion style.
 4. Add sheet – only when there is more than one kind of media to add (it appears with video import).

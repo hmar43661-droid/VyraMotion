@@ -7,6 +7,7 @@ import android.media.MediaCodecList
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.vyra.motion.data.EncoderMath
 
 /**
  * Real facts about this phone: the GPU/OpenGL driver (read by the native engine) and the video
@@ -25,7 +26,8 @@ object DeviceInfo {
     /** Result of the one-time device probe. [gpu] is null when OpenGL ES 3 could not be started. */
     data class Snapshot(val gpu: Gpu?, val encoderLines: List<String>)
 
-    enum class ExportCheck { OK, NO_ENCODER, TEXTURE_TOO_SMALL }
+    /** OK_IN_STEPS: an encoder exists but only for a slightly larger size (see [EncoderMath]); see [checkExport]. */
+    enum class ExportCheck { OK, OK_IN_STEPS, NO_ENCODER, TEXTURE_TOO_SMALL }
 
     private const val AVC = "video/avc"
     private const val HEVC = "video/hevc"
@@ -77,8 +79,12 @@ object DeviceInfo {
     }
 
     private fun runProbe() {
-        val gpu = if (NativeInfo.isLoaded) parseGpu(NativeInfo.probeGlInfo()) else null
-        val result = Snapshot(gpu, encoderSummary())
+        val result = try {
+            val gpu = if (NativeInfo.isLoaded) parseGpu(NativeInfo.probeGlInfo()) else null
+            Snapshot(gpu, encoderSummary())
+        } catch (e: Throwable) {
+            Snapshot(null, emptyList())   // never leave the screen waiting for an answer that cannot come
+        }
         val callbacks = synchronized(lock) {
             snapshot = result
             probed = true
@@ -102,31 +108,43 @@ object DeviceInfo {
     private fun encodersFor(mime: String): List<MediaCodecInfo> =
         encoderInfos.filter { info -> info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }
 
-    /** True when a H.264 or H.265 encoder on this device supports the size at this frame rate. */
-    fun canEncode(width: Int, height: Int, fps: Int): Boolean {
+    /**
+     * What the encoders of this device can do for this size and frame rate: it works as it is (EXACT), it works
+     * once rounded up to the encoder's steps (ALIGNED, usually the height 1080 -> 1088), or it does not work (NONE).
+     */
+    fun encodeSupport(width: Int, height: Int, fps: Int): EncoderMath.Support {
         val rate = fps.toDouble()
+        var best = EncoderMath.Support(EncoderMath.Kind.NONE, width, height)
         for (mime in arrayOf(AVC, HEVC)) {
             for (info in encodersFor(mime)) {
                 try {
                     val video = info.getCapabilitiesForType(mime).videoCapabilities ?: continue
-                    if (video.areSizeAndRateSupported(width, height, rate) ||
-                        video.areSizeAndRateSupported(height, width, rate)
-                    ) {
-                        return true
+                    val answer = EncoderMath.check(width, height, video.widthAlignment, video.heightAlignment) { w, h ->
+                        video.areSizeAndRateSupported(w, h, rate)
                     }
+                    best = EncoderMath.better(best, answer)
+                    if (best.kind == EncoderMath.Kind.EXACT) return best
                 } catch (e: Exception) {
                     // this encoder could not answer; try the next one
                 }
             }
         }
-        return false
+        return best
     }
+
+    /** True when some encoder of this device can do the size at this frame rate, as it is or in steps. */
+    fun canEncode(width: Int, height: Int, fps: Int): Boolean =
+        encodeSupport(width, height, fps).kind != EncoderMath.Kind.NONE
 
     /** Whether a project of this size could later be exported on this device. */
     fun checkExport(width: Int, height: Int, fps: Int): ExportCheck {
         val maxTexture = cachedSnapshot()?.gpu?.maxTextureSize ?: 0
         if (maxTexture > 0 && maxTexture < maxOf(width, height)) return ExportCheck.TEXTURE_TOO_SMALL
-        return if (canEncode(width, height, fps)) ExportCheck.OK else ExportCheck.NO_ENCODER
+        return when (encodeSupport(width, height, fps).kind) {
+            EncoderMath.Kind.EXACT -> ExportCheck.OK
+            EncoderMath.Kind.ALIGNED -> ExportCheck.OK_IN_STEPS
+            EncoderMath.Kind.NONE -> ExportCheck.NO_ENCODER
+        }
     }
 
     private fun encoderSummary(): List<String> {
@@ -165,8 +183,29 @@ object DeviceInfo {
                 }
             }
             lines.add(if (best.isEmpty()) "$label encoder: found, sizes unknown" else "$label encoder: $best")
+            // one line per encoder with its size steps and the answer for the most common format, for bug reports
+            for (info in encoders) lines.add(probeLine(info, mime))
         }
         return lines
+    }
+
+    /** "  OMX.xyz: steps 2x16, 1080p30 in steps (1920x1088)": what this encoder says about 1920x1080 at 30 fps. */
+    private fun probeLine(info: MediaCodecInfo, mime: String): String {
+        return try {
+            val video = info.getCapabilitiesForType(mime).videoCapabilities
+                ?: return "  ${info.name}: no video info"
+            val answer = EncoderMath.check(1920, 1080, video.widthAlignment, video.heightAlignment) { w, h ->
+                video.areSizeAndRateSupported(w, h, 30.0)
+            }
+            val verdict = when (answer.kind) {
+                EncoderMath.Kind.EXACT -> "yes"
+                EncoderMath.Kind.ALIGNED -> "in steps (${answer.width}x${answer.height})"
+                EncoderMath.Kind.NONE -> "no"
+            }
+            "  ${info.name}: steps ${video.widthAlignment}x${video.heightAlignment}, 1080p30 $verdict"
+        } catch (e: Exception) {
+            "  ${info.name}: could not be read"
+        }
     }
 
     private fun hardwareLabel(info: MediaCodecInfo): String {

@@ -361,7 +361,7 @@ class KeyframeTest {
         m.setInterp(clip.id, Channel.POS_X, 0L, Interp.EASE)
         m.toggleKey(clip.id, listOf(Channel.OPACITY), 10L)
         val lines = m.serialize().trimEnd().split("\n")
-        assertEquals("VYRA-TL 2", lines[0])
+        assertEquals("VYRA-TL 3", lines[0])
         assertEquals("C id=1 media=1 track=0 start=30 len=150 in=0 speed=1 opacity=1 x=0 y=0 sx=100 sy=100 rot=0 px=0.25 py=0.5", lines[2])
         assertEquals(
             listOf(

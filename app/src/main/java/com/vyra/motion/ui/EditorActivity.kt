@@ -14,23 +14,31 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.vyra.motion.R
 import com.vyra.motion.data.AppPrefs
+import com.vyra.motion.data.BezPresets
+import com.vyra.motion.data.BezierPad
 import com.vyra.motion.data.BackResult
 import com.vyra.motion.data.Channel
 import com.vyra.motion.data.ClipEditor
 import com.vyra.motion.data.ClipProperty
+import com.vyra.motion.data.CurveEditor
+import com.vyra.motion.data.LayerKind
+import com.vyra.motion.data.LayerTools
 import com.vyra.motion.data.EditorNav
 import com.vyra.motion.data.MediaKind
 import com.vyra.motion.data.Panel
 import com.vyra.motion.data.PadMath
 import com.vyra.motion.data.ProjectSpec
+import com.vyra.motion.data.TileRules
 import com.vyra.motion.data.TimelineModel
 import com.vyra.motion.data.ToolEditor
 import com.vyra.motion.data.TransformTool
 import com.vyra.motion.engine.DeviceInfo
 import com.vyra.motion.engine.NativeEngine
 import com.vyra.motion.engine.NativeInfo
+import com.vyra.motion.ui.views.BezierView
 import com.vyra.motion.ui.views.ChipRow
 import com.vyra.motion.ui.views.TimelineView
 import com.vyra.motion.util.ImageLoader
@@ -49,6 +57,8 @@ import kotlin.math.max
 class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host, TilePanel.Host {
 
     private var engine: NativeEngine? = null
+    private var markedNullId = 0   // the Null object the preview currently marks (0 = none)
+    private var keypadClipId = 0   // the layer the open keypad belongs to; another selection closes it
     private var spec: ProjectSpec? = null
     private var model: TimelineModel? = null
     private lateinit var prefs: AppPrefs
@@ -73,6 +83,7 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
     private lateinit var projectMeta: TextView
     private lateinit var resolutionPill: TextView
     private lateinit var layerName: TextView
+    private lateinit var btnLayerEye: ImageView
     private lateinit var btnLayerDuplicate: View
     private lateinit var btnLayerDelete: View
     private lateinit var emptyHint: TextView
@@ -130,6 +141,7 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
         projectMeta = findViewById(R.id.projectMeta)
         resolutionPill = findViewById(R.id.resolutionPill)
         layerName = findViewById(R.id.layerName)
+        btnLayerEye = findViewById(R.id.btnLayerEye)
         btnLayerDuplicate = findViewById(R.id.btnLayerDuplicate)
         btnLayerDelete = findViewById(R.id.btnLayerDelete)
         emptyHint = findViewById(R.id.emptyHint)
@@ -171,6 +183,8 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
         var looping = prefs.loopPlayback
         nativeEngine.setLooping(looping)
         btnLoop.isSelected = looping
+        val blurQuality = prefs.blurQuality
+        nativeEngine.setBlurQuality(blurQuality.playingSamples, blurQuality.stillSamples)
 
         previewSurface.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
@@ -227,6 +241,7 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
             keyPrev = findViewById(R.id.keyPrev),
             keyToggle = findViewById(R.id.keyToggle),
             keyNext = findViewById(R.id.keyNext),
+            keyCurve = findViewById(R.id.keyCurve),
             keyEase = findViewById(R.id.keyEase),
             projectWidth = projectSpec.width,
             projectHeight = projectSpec.height,
@@ -277,9 +292,18 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
     }
 
     private fun setupTools(tl: TimelineModel) {
-        val add = View.OnClickListener { pickImages.launch("image/*") }
+        val add = View.OnClickListener { showAddMenu() }
         findViewById<View>(R.id.btnAdd).setOnClickListener(add)
         emptyAdd.setOnClickListener(add)
+        btnLayerEye.setOnClickListener {
+            val clip = tl.selectedClip()
+            if (clip != null) {
+                val show = !clip.visible
+                tl.setVisible(clip.id, show)
+                toast(if (show) R.string.layer_shown else R.string.layer_hidden)
+            }
+            commit()
+        }
         btnLayerDuplicate.setOnClickListener {
             val clip = tl.selectedClip()
             if (clip != null) tl.duplicate(clip.id)
@@ -287,7 +311,9 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
         }
         btnLayerDelete.setOnClickListener {
             val clip = tl.selectedClip()
+            val hadFollowers = clip != null && tl.hasChildren(clip.id)
             if (clip != null) tl.delete(clip.id)
+            if (hadFollowers) toast(R.string.layer_followers_unlinked)
             commit()
         }
         btnUndo.setOnClickListener {
@@ -328,18 +354,30 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
         val clip = tl.selectedClip()
         val hadPanel = nav.panel
         nav.onSelection(clip != null)
-        if (nav.panel != hadPanel) keypad.close()
+        // a screen that means nothing for this kind of layer (Move & Transform for a camera) gives way to the tiles
+        if (clip != null && !TileRules.panelAllowed(clip.kind, nav.panel)) nav.open(Panel.TILES)
+        val selectedId = clip?.id ?: 0
+        if (nav.panel != hadPanel || selectedId != keypadClipId) keypad.close()
+        keypadClipId = selectedId
 
         setToolEnabled(btnUndo, tl.canUndo)
         setToolEnabled(btnRedo, tl.canRedo)
 
         // top bar: the layer name and its two actions replace the project name while a layer is selected
         val selected = clip != null
-        layerName.text = clip?.let { tl.mediaById(it.mediaId)?.name } ?: ""
+        layerName.text = clip?.let { LayerTools.nameOf(tl, it) } ?: ""
+        // a Null draws nothing: while one is selected the preview marks where it is
+        val guideId = if (clip != null && clip.kind == LayerKind.NULL) clip.id else 0
+        if (guideId != markedNullId) {
+            markedNullId = guideId
+            engine?.setGuideClip(guideId)
+        }
         layerName.visibility = if (selected) View.VISIBLE else View.GONE
         projectTitle.visibility = if (selected) View.GONE else View.VISIBLE
         projectMeta.visibility = if (selected) View.GONE else View.VISIBLE
         resolutionPill.visibility = if (selected) View.GONE else View.VISIBLE
+        btnLayerEye.visibility = if (selected) View.VISIBLE else View.GONE
+        btnLayerEye.setImageResource(if (clip == null || clip.visible) R.drawable.ic_eye else R.drawable.ic_eye_off)
         btnLayerDuplicate.visibility = if (selected) View.VISIBLE else View.GONE
         btnLayerDelete.visibility = if (selected) View.VISIBLE else View.GONE
 
@@ -425,6 +463,58 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
         val tl = model ?: return
         ClipEditor.cycleInterp(tl, clipId, property, playhead())
         commit()
+    }
+
+    override fun onCurve(clipId: Int, property: ClipProperty) {
+        val tl = model ?: return
+        val clip = tl.clipById(clipId) ?: return
+        val frame = playhead()
+        val target = if (property.animatable) CurveEditor.targetAt(clip, property, frame) else null
+        if (target == null) {
+            toast(R.string.bezier_no_key)
+            return
+        }
+        engine?.pause()
+
+        val content = layoutInflater.inflate(R.layout.dialog_curve, null)
+        val pad = content.findViewById<BezierView>(R.id.curveView)
+        val readout = content.findViewById<TextView>(R.id.curveReadout)
+        val presets = content.findViewById<ChipRow>(R.id.curvePresets)
+        val curves = listOf(
+            BezPresets.LINEAR, BezPresets.EASE, BezPresets.SLOW_START,
+            BezPresets.SLOW_END, BezPresets.SNAP, BezPresets.OVERSHOOT
+        )
+        val names = listOf(
+            R.string.bezier_preset_linear, R.string.bezier_preset_ease, R.string.bezier_preset_in,
+            R.string.bezier_preset_out, R.string.bezier_preset_snap, R.string.bezier_preset_back
+        )
+        val initial = target.bez
+        var current = initial
+        pad.bez = current
+        readout.text = BezierPad.readout(current)
+        presets.chipHeightDp = 36
+        presets.scrollable = true
+        presets.setOptions(names.map { getString(it) }, curves.indexOf(current))
+        presets.onSelected = { index ->
+            current = curves[index]
+            pad.bez = current
+            readout.text = BezierPad.readout(current)
+        }
+        pad.onChanged = { changed ->
+            current = changed
+            readout.text = BezierPad.readout(changed)
+            presets.clearSelection()
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.bezier_title)
+            .setView(content)
+            .setPositiveButton(R.string.dialog_apply) { _, _ ->
+                // Apply without a change leaves the key as it is (an "Ease" key stays "Ease")
+                if (current != initial && CurveEditor.apply(tl, clipId, property, frame, current)) toast(R.string.bezier_applied)
+                commit()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
     }
 
     // ------------------------------------------------------------------------------ TransformPanel.Host
@@ -532,6 +622,85 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
 
     override fun onOpenProperties() = openPanel(Panel.PROPERTIES)
 
+    override fun onSplitBlockedByFollowers() = toast(R.string.layer_split_children)
+
+    /** The Link tile: a list of the layers this one may follow (and "nothing" to stop following). */
+    override fun onLink() {
+        val tl = model ?: return
+        val clip = tl.selectedClip() ?: return
+        val choices = LayerTools.linkChoices(tl, clip.id, getString(R.string.link_none))
+        if (choices.isEmpty()) {
+            toast(R.string.link_none_available)
+            return
+        }
+        val labels = choices.map { (if (it.current) "✓  " else "") + it.label }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.link_title)
+            .setItems(labels) { _, which ->
+                val choice = choices[which]
+                if (tl.setParent(clip.id, choice.parentId)) {
+                    if (choice.parentId == 0) toast(R.string.link_cleared)
+                    else toastText(getString(R.string.link_done, choice.label))
+                }
+                commit()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    override fun onToggleThreeD() {
+        val tl = model ?: return
+        val clip = tl.selectedClip() ?: return
+        val on = !clip.threeD
+        if (tl.setThreeD(clip.id, on)) toast(if (on) R.string.three_d_on else R.string.three_d_off)
+        commit()
+    }
+
+    override fun onToggleBlur() {
+        val tl = model ?: return
+        val clip = tl.selectedClip() ?: return
+        val on = clip.props.shutter <= 0f
+        if (tl.setShutter(clip.id, if (on) LayerTools.DEFAULT_SHUTTER else 0f)) toast(if (on) R.string.blur_on else R.string.blur_off)
+        commit()
+    }
+
+    // ------------------------------------------------------------------------------ the + menu
+
+    /** The + button: a photo, a Null object or a camera. */
+    private fun showAddMenu() {
+        val labels = arrayOf(
+            getString(R.string.add_menu_photo), getString(R.string.add_menu_null), getString(R.string.add_menu_camera)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.add_menu_title)
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> try {
+                        pickImages.launch("image/*")
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        toast(R.string.import_no_picker)
+                    }
+                    1 -> addUtilityLayer(LayerKind.NULL)
+                    else -> addUtilityLayer(LayerKind.CAMERA)
+                }
+            }
+            .show()
+    }
+
+    /** A Null object or a camera over the whole project, selected, so its tiles are right there. */
+    private fun addUtilityLayer(kind: LayerKind) {
+        val tl = model ?: return
+        val projectSpec = spec ?: return
+        val length = LayerTools.utilityLength(projectSpec.durationFrames, tl)
+        val clip = if (kind == LayerKind.CAMERA) tl.addCamera(0L, length) else tl.addNull(0L, length)
+        if (clip == null) {
+            toastText(getString(R.string.editor_layers_full, TimelineModel.MAX_TRACKS))
+            return
+        }
+        toast(if (kind == LayerKind.CAMERA) R.string.layer_added_camera else R.string.layer_added_null)
+        commit()
+    }
+
     override fun onTileNotApplicable() = toast(R.string.editor_trim_hint)
 
     private fun openPanel(panel: Panel) {
@@ -544,10 +713,12 @@ class EditorActivity : AppCompatActivity(), ClipPanel.Host, TransformPanel.Host,
         if (uris.isNullOrEmpty()) return
         val nativeEngine = engine ?: return
         val app = applicationContext
-        importCursor = nativeEngine.readState().frame
-        failedImports = 0
-        gpuRefused = 0
-        layersFull = 0
+        if (pendingImports == 0) {   // a second pick while the first is still importing continues the same batch
+            importCursor = nativeEngine.readState().frame
+            failedImports = 0
+            gpuRefused = 0
+            layersFull = 0
+        }
         pendingImports += uris.size
         updateImportStatus()
         val files = ArrayList(uris)

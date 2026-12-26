@@ -17,10 +17,13 @@ import androidx.core.content.ContextCompat
 import com.vyra.motion.R
 import com.vyra.motion.data.Channel
 import com.vyra.motion.data.Clip
+import com.vyra.motion.data.LayerKind
+import com.vyra.motion.data.LayerTools
 import com.vyra.motion.data.MediaKind
 import com.vyra.motion.data.TimelineModel
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -29,10 +32,12 @@ import kotlin.math.roundToInt
  * The multi-track timeline.
  *
  *  - Top: a time ruler. Touch and drag on it to move the playhead.
- *  - Below: one lane per layer (the top lane is the top layer). Each clip is a bar with a picture strip.
+ *  - Below: one lane per layer (the top lane is the top layer). A picture is a bar with a picture strip, a Null
+ *    object is a rose bar and a camera a steel-blue bar. A hidden layer is drawn faded; a linked layer carries a
+ *    small dot. With more lanes than fit, the lanes scroll up and down; the selected layer is always brought into view.
  *  - Tap a clip to select it. Drag a selected clip to move it (also to another lane); drag its left or
- *    right handle to trim it. Drag on empty space to pan, pinch with two fingers to zoom, tap on
- *    empty space to deselect and jump there.
+ *    right handle to trim it. Drag on empty space to pan (sideways in time, up and down through the lanes), pinch
+ *    with two fingers to zoom, tap on empty space to deselect and jump there.
  *
  * The view only DRAWS the [model] and reports what the user did through the callbacks; the editor
  * applies the change to the model. Moves and trims are applied once, when the finger lifts, so each is
@@ -74,16 +79,21 @@ class TimelineView @JvmOverloads constructor(
     // ---- view window onto the timeline
     private var pxPerFrame = 0f
     private var scrollPx = 0f
+    private var scrollY = 0f
+    private var revealedId = -1
     private var zoomInitialised = false
 
     // ---- touch state
-    private enum class Mode { NONE, SCRUB, CLIP_DOWN, MOVE, TRIM_START, TRIM_END, EMPTY_DOWN, PAN, PINCH }
+    private enum class Mode { NONE, SCRUB, CLIP_DOWN, MOVE, TRIM_START, TRIM_END, EMPTY_DOWN, PAN, LANES, PINCH }
 
     private var mode = Mode.NONE
     private var downX = 0f
     private var downY = 0f
     private var lastX = 0f
+    private var lastY = 0f
     private var gestureClipId = -1
+    private var gestureMoved = false        // the finger left the touch slop (a plain tap on a clip edge must not trim it)
+    private var selectedAtDown = false      // the touched layer was already selected when the finger came down
     private var gestureClip: Clip? = null
     private var ghostStart = 0L
     private var ghostEnd = 0L
@@ -108,6 +118,8 @@ class TimelineView @JvmOverloads constructor(
     private val colorNeon = ContextCompat.getColor(context, R.color.vyra_mana_soft)
     private val colorBlue = ContextCompat.getColor(context, R.color.vyra_frost_deep)
     private val colorError = ContextCompat.getColor(context, R.color.vyra_error)
+    private val colorNull = ContextCompat.getColor(context, R.color.vyra_layer_null)
+    private val colorCamera = ContextCompat.getColor(context, R.color.vyra_layer_camera)
     private val emptyHint = context.getString(R.string.timeline_empty_hint)
 
     private val lanePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14FFFFFF }
@@ -150,6 +162,8 @@ class TimelineView @JvmOverloads constructor(
         strokeWidth = dp(1f)
     }
 
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_text_faint) }
+    private val linkDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_mana_soft) }
     private val keyFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_gold) }
     private val keyNowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.vyra_white) }
     private val keyOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -208,17 +222,39 @@ class TimelineView @JvmOverloads constructor(
         return min(TimelineModel.MAX_TRACKS, max(3, used + 1))
     }
 
+    /** The lanes get the room below the ruler; with more lanes than fit they keep a comfortable height and scroll. */
     private fun laneHeight(): Float {
         val available = height - rulerHeight - dp(6f)
-        return (available / laneCount() - laneGap).coerceIn(dp(22f), dp(42f))
+        val fitting = available / laneCount() - laneGap
+        return if (fitting >= dp(21.5f)) fitting.coerceAtMost(dp(42f)) else dp(28f)
     }
 
-    /** Top lane = highest track number. */
-    private fun laneTop(track: Int): Float = rulerHeight + dp(4f) + (laneCount() - 1 - track) * (laneHeight() + laneGap)
+    private fun lanesContentHeight(): Float = dp(4f) + laneCount() * (laneHeight() + laneGap)
+
+    private fun maxScrollY(): Float = max(0f, lanesContentHeight() - (height - rulerHeight))
+
+    private fun clampScrollY() {
+        scrollY = scrollY.coerceIn(0f, maxScrollY())
+    }
+
+    /** Top lane = highest track number. Scrolled by [scrollY]. */
+    private fun laneTop(track: Int): Float =
+        rulerHeight + dp(4f) + (laneCount() - 1 - track) * (laneHeight() + laneGap) - scrollY
 
     private fun trackAtY(y: Float): Int {
-        val row = ((y - rulerHeight - dp(4f)) / (laneHeight() + laneGap)).toInt()
+        val row = floor((y - rulerHeight - dp(4f) + scrollY) / (laneHeight() + laneGap)).toInt()
         return (laneCount() - 1 - row).coerceIn(0, TimelineModel.MAX_TRACKS - 1)
+    }
+
+    /** Scrolls the lanes the least needed so that the lane of [track] is fully visible. */
+    private fun revealTrack(track: Int) {
+        val top = laneTop(track)
+        val bottom = top + laneHeight()
+        val viewTop = rulerHeight
+        val viewBottom = height.toFloat()
+        if (top < viewTop) scrollY += top - viewTop - dp(2f)
+        else if (bottom > viewBottom) scrollY += bottom - viewBottom + dp(4f)
+        clampScrollY()
     }
 
     private fun maxScroll(): Float = max(0f, 2f * gutter + contentFrames() * pxPerFrame - width)
@@ -252,6 +288,7 @@ class TimelineView @JvmOverloads constructor(
             zoomInitialised = true
         }
         clampScroll()
+        clampScrollY()
     }
 
     // ------------------------------------------------------------------------------ drawing
@@ -261,9 +298,22 @@ class TimelineView @JvmOverloads constructor(
         if (width <= 0 || pxPerFrame <= 0f) return
         val m = model
 
+        // a layer that has just been selected (or added) scrolls into view once; a later manual scroll is left alone
+        val selectedClip = m?.selectedClip()
+        if (selectedClip == null) {
+            revealedId = -1
+        } else if (selectedClip.id != revealedId) {
+            revealedId = selectedClip.id
+            if (mode == Mode.NONE) revealTrack(selectedClip.track)
+        }
+        clampScrollY()
+
         drawRuler(canvas)
 
-        // lanes
+        // lanes (clipped, so scrolled-away lanes never paint over the ruler)
+        canvas.save()
+        tmpRect.set(0f, rulerHeight, width.toFloat(), height.toFloat())
+        canvas.clipRect(tmpRect)
         val lanes = laneCount()
         val laneH = laneHeight()
         for (track in 0 until lanes) {
@@ -287,6 +337,9 @@ class TimelineView @JvmOverloads constructor(
             }
         }
 
+        canvas.restore()
+        drawLaneScrollbar(canvas)
+
         // end of the composition
         val endX = xForFrame(durationFrames)
         if (endX < width) canvas.drawLine(endX, rulerHeight, endX, height.toFloat(), endPaint)
@@ -300,6 +353,19 @@ class TimelineView @JvmOverloads constructor(
             canvas.drawLine(playheadX, top, playheadX, bottom, headPaint)
             canvas.drawCircle(playheadX, top, dp(5f), headPaint)
         }
+    }
+
+    /** A thin bar on the right edge, only while some lanes are out of view, so it is clear that the lanes scroll. */
+    private fun drawLaneScrollbar(canvas: Canvas) {
+        val overflow = maxScrollY()
+        if (overflow <= 0f) return
+        val viewport = height - rulerHeight
+        val content = lanesContentHeight()
+        val barHeight = max(dp(16f), viewport * viewport / content)
+        val barTop = rulerHeight + (viewport - barHeight) * (scrollY / overflow)
+        tmpRect.set(width - dp(5f), barTop, width - dp(2f), barTop + barHeight)
+        barPaint.alpha = 150
+        canvas.drawRoundRect(tmpRect, dp(1.5f), dp(1.5f), barPaint)
     }
 
     private fun drawRuler(canvas: Canvas) {
@@ -347,9 +413,17 @@ class TimelineView @JvmOverloads constructor(
         val top = laneTop(track)
         clipRect.set(left, top, max(right, left + dp(4f)), top + laneHeight())
         val isVideo = model?.mediaById(clip.mediaId)?.kind == MediaKind.VIDEO
+        // a hidden layer is drawn faded: it is on the timeline but not in the picture
+        val shown = if (clip.visible) alpha else alpha * 0.4f
 
-        clipPaint.color = if (blocked) colorError else if (isVideo) colorBlue else colorDeep
-        clipPaint.alpha = (255 * alpha).toInt()
+        clipPaint.color = when {
+            blocked -> colorError
+            clip.kind == LayerKind.NULL -> colorNull
+            clip.kind == LayerKind.CAMERA -> colorCamera
+            isVideo -> colorBlue
+            else -> colorDeep
+        }
+        clipPaint.alpha = (255 * shown).toInt()
         canvas.drawRoundRect(clipRect, dp(6f), dp(6f), clipPaint)
 
         // picture strip, clipped to the rounded bar
@@ -360,7 +434,7 @@ class TimelineView @JvmOverloads constructor(
         canvas.clipPath(clipPath)
         if (thumb != null && thumb.height > 0) {
             val tileW = max(dp(8f), thumb.width * clipRect.height() / thumb.height)
-            bitmapPaint.alpha = (200 * alpha).toInt()
+            bitmapPaint.alpha = (200 * shown).toInt()
             srcRect.set(0, 0, thumb.width, thumb.height)
             var x = clipRect.left
             val limit = min(clipRect.right, width.toFloat())
@@ -371,12 +445,18 @@ class TimelineView @JvmOverloads constructor(
                 x += tileW
             }
         }
-        val label = model?.mediaById(clip.mediaId)?.name ?: ""
+        val label = model?.let { LayerTools.nameOf(it, clip) } ?: ""
         if (label.isNotEmpty() && clipRect.width() > dp(40f)) {
             val textX = max(clipRect.left, 0f) + dp(8f)
+            clipTextPaint.alpha = (255 * shown).toInt()
             canvas.drawText(label, textX, clipRect.centerY() + dp(4f), clipTextPaint)
         }
         canvas.restore()
+        if (clip.parentId != 0 && clipRect.width() > dp(14f)) {
+            // linked to another layer: a small dot in the upper right corner of the bar
+            linkDotPaint.alpha = (255 * shown).toInt()
+            canvas.drawCircle(min(clipRect.right, width.toFloat()) - dp(7f), clipRect.top + dp(7f), dp(3f), linkDotPaint)
+        }
 
         if (selected) {
             strokePaint.color = if (blocked) colorError else colorNeon
@@ -516,8 +596,11 @@ class TimelineView @JvmOverloads constructor(
                 downX = event.x
                 downY = event.y
                 lastX = event.x
+                lastY = event.y
                 gestureClip = null
                 gestureClipId = -1
+                gestureMoved = false
+                selectedAtDown = false
                 if (downY < rulerHeight) {
                     mode = Mode.SCRUB
                     onScrubStart?.invoke()
@@ -530,6 +613,7 @@ class TimelineView @JvmOverloads constructor(
                         gestureClip = clip
                         gestureClipId = clip.id
                         val selected = model?.selectedId == clip.id
+                        selectedAtDown = selected
                         val nearLeft = abs(downX - xForFrame(clip.startFrame)) <= handleWidth
                         val nearRight = abs(downX - xForFrame(clip.endFrame)) <= handleWidth
                         mode = when {
@@ -552,22 +636,40 @@ class TimelineView @JvmOverloads constructor(
                 when (mode) {
                     Mode.SCRUB -> scrubTo(x)
                     Mode.CLIP_DOWN -> if (abs(x - downX) > touchSlop || abs(y - downY) > touchSlop) {
-                        mode = Mode.MOVE
-                        buildSnapPoints(gestureClipId)
+                        if (!selectedAtDown && maxScrollY() > 0f && abs(y - downY) > 2f * abs(x - downX)) {
+                            // more lanes than fit and the finger goes mostly up or down over a layer that was not selected yet:
+                            // it scrolls the lanes (select the layer first to drag it to another lane)
+                            mode = Mode.LANES
+                        } else {
+                            mode = Mode.MOVE
+                            buildSnapPoints(gestureClipId)
+                            updateGhost(x, y)
+                        }
+                    }
+                    Mode.LANES -> {
+                        scrollY -= y - lastY
+                        clampScrollY()
+                        invalidate()
+                    }
+                    Mode.MOVE -> updateGhost(x, y)
+                    Mode.TRIM_START, Mode.TRIM_END -> {
+                        if (abs(x - downX) > touchSlop) gestureMoved = true
                         updateGhost(x, y)
                     }
-                    Mode.MOVE, Mode.TRIM_START, Mode.TRIM_END -> updateGhost(x, y)
-                    Mode.EMPTY_DOWN -> if (abs(x - downX) > touchSlop) {
+                    Mode.EMPTY_DOWN -> if (abs(x - downX) > touchSlop || abs(y - downY) > touchSlop) {
                         mode = Mode.PAN
                     }
                     Mode.PAN -> {
                         scrollPx -= x - lastX
+                        scrollY -= y - lastY
                         clampScroll()
+                        clampScrollY()
                         invalidate()
                     }
                     else -> {}
                 }
                 lastX = x
+                lastY = y
                 return true
             }
             MotionEvent.ACTION_UP -> {
@@ -581,8 +683,8 @@ class TimelineView @JvmOverloads constructor(
                         performClick()
                     }
                     Mode.MOVE -> if (ghostOk) onMoveClip?.invoke(gestureClipId, ghostStart, ghostTrack)
-                    Mode.TRIM_START -> onTrimStart?.invoke(gestureClipId, ghostStart)
-                    Mode.TRIM_END -> onTrimEnd?.invoke(gestureClipId, ghostEnd)
+                    Mode.TRIM_START -> if (gestureMoved) onTrimStart?.invoke(gestureClipId, ghostStart)
+                    Mode.TRIM_END -> if (gestureMoved) onTrimEnd?.invoke(gestureClipId, ghostEnd)
                     else -> {}
                 }
                 endGesture()

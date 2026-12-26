@@ -72,6 +72,19 @@ class NativeEngine {
     }
 
     /**
+     * Motion blur quality: the most samples per layer while playing and while paused (1 = no blur,
+     * 32 = best). Fewer samples while playing keeps the preview smooth on weaker phones.
+     */
+    fun setBlurQuality(playingSamples: Int, stillSamples: Int) {
+        if (handle != 0L) nativeSetBlurQuality(handle, playingSamples, stillSamples)
+    }
+
+    /** Marks the selected Null object in the preview (a Null draws nothing itself). 0 = no marker. */
+    fun setGuideClip(clipId: Int) {
+        if (handle != 0L) nativeSetGuideClip(handle, clipId)
+    }
+
+    /**
      * Sends the whole editing model (see TimelineModel.serialize) to the engine. Returns null when the
      * engine accepted it, or a short error message when the text was invalid (the engine then keeps
      * showing the previous timeline).
@@ -141,6 +154,8 @@ class NativeEngine {
     private external fun nativeSeek(handle: Long, frame: Long)
     private external fun nativeStep(handle: Long, delta: Long)
     private external fun nativeRedraw(handle: Long)
+    private external fun nativeSetBlurQuality(handle: Long, playingSamples: Int, stillSamples: Int)
+    private external fun nativeSetGuideClip(handle: Long, clipId: Int)
     private external fun nativeGetState(handle: Long, out: LongArray)
     private external fun nativeSetTimeline(handle: Long, text: String): String
     private external fun nativeSetImage(

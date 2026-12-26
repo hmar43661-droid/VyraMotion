@@ -30,6 +30,9 @@
     <color name="vyra_frost">#FF7FD6C8</color>
     <color name="vyra_frost_deep">#FF2A8076</color>
     <color name="vyra_gold">#FFE8C77A</color>
+    <!-- Timeline bars of layers that are not pictures: Null objects (dusty rose) and cameras (steel blue) -->
+    <color name="vyra_layer_null">#FFA04F73</color>
+    <color name="vyra_layer_camera">#FF4B6A9B</color>
     <color name="vyra_on_accent">#FF140E30</color>
 
     <!-- Text: pale silver -->

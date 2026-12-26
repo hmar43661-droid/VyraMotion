@@ -28,7 +28,15 @@ class AppPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_SCALE_LINKED, value).apply()
         }
 
+    /** Motion blur smoothness (see [BlurQuality]). */
+    var blurQuality: BlurQuality
+        get() = BlurQuality.fromIndex(prefs.getInt(KEY_BLUR_QUALITY, BlurQuality.DEFAULT.ordinal))
+        set(value) {
+            prefs.edit().putInt(KEY_BLUR_QUALITY, value.ordinal).apply()
+        }
+
     private companion object {
+        const val KEY_BLUR_QUALITY = "blur_quality"
         const val KEY_SCALE_LINKED = "scale_linked"
         const val KEY_SHOW_STATS = "show_stats"
         const val KEY_LOOP = "loop_playback"

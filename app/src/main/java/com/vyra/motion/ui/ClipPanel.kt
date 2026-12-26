@@ -7,15 +7,19 @@ import com.vyra.motion.R
 import com.vyra.motion.data.Clip
 import com.vyra.motion.data.ClipEditor
 import com.vyra.motion.data.ClipProperty
+import com.vyra.motion.data.CurveEditor
 import com.vyra.motion.data.Interp
+import com.vyra.motion.data.LayerKind
 import com.vyra.motion.ui.views.ChipRow
 import kotlin.math.roundToInt
 
 /**
  * The strip under the timeline that appears while a clip is selected:
- *  - one chip per property (scrolls sideways) and one slider for the chosen property,
+ *  - one chip per property of the selected layer (scrolls sideways; a picture, a Null object and a camera each
+ *    have their own list) and one slider for the chosen property,
  *  - the keyframe row: stopwatch (animate on/off), previous key, diamond (key at the playhead on/off),
- *    next key, and the easing of the segment that starts at the playhead.
+ *    next key, the curve editor and the easing of the segment that starts at the playhead. A property
+ *    without keyframes (the motion blur amount) leaves the whole row dimmed.
  *
  * The panel only shows what the model says and reports what the user pressed; [Host] changes the model.
  * Call [bind] again after every change of the model, of the selection or of the playhead.
@@ -30,6 +34,7 @@ class ClipPanel(
     private val keyPrev: View,
     private val keyToggle: View,
     private val keyNext: View,
+    private val keyCurve: View,
     private val keyEase: TextView,
     private val projectWidth: Int,
     private val projectHeight: Int,
@@ -56,10 +61,14 @@ class ClipPanel(
 
         /** The easing button: next easing for the segment that starts at the playhead. */
         fun onEase(clipId: Int, property: ClipProperty)
+
+        /** The curve button: open the curve editor for the segment that starts at the playhead. */
+        fun onCurve(clipId: Int, property: ClipProperty)
     }
 
-    private val properties = ClipProperty.values()
+    private var properties: List<ClipProperty> = emptyList()
     private var property = ClipProperty.OPACITY
+    private var listKey = ""
     private var clip: Clip? = null
     private var frame = 0L
     private var dragging = false
@@ -69,7 +78,6 @@ class ClipPanel(
     init {
         chips.chipHeightDp = 36
         chips.scrollable = true
-        chips.setOptions(properties.map { root.context.getString(labelRes(it)) }, 0)
         chips.onSelected = { index ->
             property = properties[index]
             configureSlider()
@@ -106,7 +114,7 @@ class ClipPanel(
         keyPrev.setOnClickListener { act { host.onJump(it, property, false) } }
         keyNext.setOnClickListener { act { host.onJump(it, property, true) } }
         keyEase.setOnClickListener { act { host.onEase(it, property) } }
-        configureSlider()
+        keyCurve.setOnClickListener { act { host.onCurve(it, property) } }
     }
 
     /**
@@ -117,7 +125,26 @@ class ClipPanel(
         clip = selected
         this.frame = frame
         root.visibility = if (selected == null) View.GONE else View.VISIBLE
-        if (selected != null) refreshViews(selected)
+        if (selected != null) {
+            adoptList(selected)
+            refreshViews(selected)
+        }
+    }
+
+    /**
+     * A picture, a Null object and a camera offer different properties, and a picture offers more once its 3D
+     * switch is on. The chips are rebuilt only when that list changes; the chosen property stays when it still exists.
+     */
+    private fun adoptList(c: Clip) {
+        val key = c.kind.token + (if (c.threeD) "3" else "2")
+        if (key == listKey) return
+        listKey = key
+        val list = ClipProperty.forLayer(c)
+        val keep = list.indexOf(property).let { if (it < 0) 0 else it }
+        properties = list
+        property = list[keep]
+        chips.setOptions(list.map { root.context.getString(labelRes(c.kind, it)) }, keep)
+        configureSlider()
     }
 
     private fun act(action: (clipId: Int) -> Unit) {
@@ -125,17 +152,24 @@ class ClipPanel(
         action(c.id)
     }
 
-    private fun labelRes(p: ClipProperty): Int = when (p) {
+    /** The words on a chip. A camera calls the same numbers by the names of a real camera. */
+    private fun labelRes(kind: LayerKind, p: ClipProperty): Int = when (p) {
         ClipProperty.OPACITY -> R.string.prop_opacity
-        ClipProperty.POSITION_X -> R.string.prop_pos_x
-        ClipProperty.POSITION_Y -> R.string.prop_pos_y
+        ClipProperty.POSITION_X -> if (kind == LayerKind.CAMERA) R.string.prop_pan_x else R.string.prop_pos_x
+        ClipProperty.POSITION_Y -> if (kind == LayerKind.CAMERA) R.string.prop_pan_y else R.string.prop_pos_y
         ClipProperty.SCALE -> R.string.prop_scale
         ClipProperty.WIDTH -> R.string.prop_width
         ClipProperty.HEIGHT -> R.string.prop_height
         ClipProperty.TURNS -> R.string.prop_turns
-        ClipProperty.DEGREES -> R.string.prop_degrees
+        ClipProperty.DEGREES -> if (kind == LayerKind.CAMERA) R.string.prop_roll else R.string.prop_degrees
         ClipProperty.PIVOT_X -> R.string.prop_pivot_x
         ClipProperty.PIVOT_Y -> R.string.prop_pivot_y
+        ClipProperty.DEPTH -> R.string.prop_depth
+        ClipProperty.DOLLY -> R.string.prop_dolly
+        ClipProperty.ROTATION_X -> if (kind == LayerKind.CAMERA) R.string.cam_tilt else R.string.prop_tilt
+        ClipProperty.ROTATION_Y -> if (kind == LayerKind.CAMERA) R.string.cam_turn else R.string.prop_turn_y
+        ClipProperty.ZOOM -> R.string.prop_zoom
+        ClipProperty.BLUR -> R.string.prop_blur
     }
 
     private fun easeLabel(interp: Interp): Int = easeLabelRes(interp)
@@ -159,17 +193,24 @@ class ClipPanel(
         seek.isEnabled = editable
         seek.alpha = if (editable) 1f else 0.4f
 
-        stopwatch.isSelected = animated
-        keyToggle.isSelected = animated && ClipEditor.hasKeyHere(c, property, frame)
+        // a property without keyframes (the blur amount) has nothing for the keyframe row to do
+        val keyed = property.animatable
+        stopwatch.isSelected = keyed && animated
+        keyToggle.isSelected = keyed && animated && ClipEditor.hasKeyHere(c, property, frame)
+        setEnabled(stopwatch, keyed)
+        setEnabled(keyToggle, keyed)
 
         val local = ClipEditor.localFrame(c, frame)
-        val keyFrames = c.keyFrames(property.channels)
+        val keyFrames = if (keyed) c.keyFrames(property.channels) else emptyList()
         setEnabled(keyPrev, keyFrames.any { it < local })
         setEnabled(keyNext, keyFrames.any { it > local })
 
-        val interp = ClipEditor.interpAt(c, property, frame)
+        val interp = if (keyed) ClipEditor.interpAt(c, property, frame) else null
         keyEase.setText(if (interp == null) R.string.ease_none else easeLabel(interp))
         setEnabled(keyEase, interp != null)
+
+        // the curve button stays tappable (it explains itself) but looks dim where there is no segment to shape
+        keyCurve.alpha = if (keyed && CurveEditor.targetAt(c, property, frame) != null) 1f else 0.35f
     }
 
     private fun setEnabled(view: View, enabled: Boolean) {

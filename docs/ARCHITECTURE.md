@@ -262,8 +262,7 @@ No C++ changed in 4A; the engine, protocol and JNI are exactly Phase 3A. The who
 * **Tooling.** `tools/layout_preview.py` approximates an Android XML layout in a headless browser (LinearLayout,
   FrameLayout, scroll views, styles, vector drawables) so layouts can be compared with the reference
   videos without a phone. It is a guide, not Android: custom views are drawn as boxes.
-* **Phase 4B will add** (not built): a gizmo view over the preview, a per-track `hidden` flag (model → a new
-  protocol line → compositor skip), and richer timeline track headers.
+* **Phase 4B-2 added the layer eye** (see section 14); the gizmo view over the preview and richer timeline track headers are still planned (4B-3).
 
 ## 13. Phase 4B-1: colour tokens
 
@@ -274,3 +273,50 @@ No C++ changed in 4A; the engine, protocol and JNI are exactly Phase 3A. The who
 * Keyframe controls use `res/color/key_toggle.xml` (gold when on). Nothing else uses gold.
 * Renamed tokens: `vyra_neon` → `vyra_mana_soft`, `vyra_blue` → `vyra_frost`; unused `vyra_cyan` removed.
 
+
+## 14. Phase 4B-2: Null objects, linking, 3D camera, Motion Blur, curve editor
+
+**Protocol `VYRA-TL 3`** (headers 1 and 2 are still accepted). New keys, all optional so old text still parses:
+`C … kind=media|null|cam parent=<id> vis=0|1 td=0|1 mb=0..720`; new channels `z` (depth), `rx`, `ry` (tilt),
+`zoom` (cameras), on `C` and `K` lines; `K … i=bez bz=x1,y1,x2,y2` for a cubic-bezier segment (four numbers, x in 0..1).
+Rules checked by the parser: the parent exists and is not a camera, no loops, a chain has at most 8 layers
+(counting the layer itself); hidden (`vis=0`) cameras are ignored. Values that leave their range because a curve
+overshoots are limited when they are evaluated: opacity 0..1, scale ≥ 0, lens 0.05..50 (`Clip::propsAt` in C++ and
+`Clip.valueAt` in Kotlin; positions and angles may overshoot, that is what the curve is for).
+
+**Layer maths** (`render/layer_math.{h,cpp}`, pure, unit-tested without a GPU):
+local matrix = T(position, z) · Rz · Ry · Rx · S · T(−pivot point); a layer's world matrix is its local matrix after
+the local matrices of all its parents (a Null draws nothing, its base size is the project size). A 2D layer
+ignores z, tilt and the camera. A 3D layer is projected through the camera: an orbit camera with a 50 mm lens
+(`f0 = projectWidth · 50 / 36`); `zoom` multiplies it; the camera itself may follow a Null. Layers that are behind the
+camera are not drawn; 3D layers are drawn far to near.
+
+**Motion Blur** (`Compositor::drawSampled`): the layer is drawn N times at sub-frame times inside the shutter
+window (`mb` degrees of 360, centred on the frame) with weight 1/N each, and the results are added. N follows how many
+pixels the layer travels (about one sample per 1.25 px), capped at 32 (12 while playing; the cap comes from
+Settings → Fast 6/16, Balanced 12/32, Best 24/32). If the sampling shader cannot be built the plain path is used,
+so a layer is never lost. Because the whole chain is evaluated at each sub-frame, parents, 3D and the camera blur
+too. When nothing moves the sampled path gives the same pixels as the plain one (tested).
+
+**Null marker.** A Null draws nothing, so while one is selected `Engine::setGuideClip(id)` (JNI `nativeSetGuideClip`)
+tells the compositor to draw a rose square with a cross at the Null's position (`projectGuide`; 15 % of the shorter
+project side, sharp, never blurred, only while the Null is on the timeline, also when it is hidden).
+
+**Kotlin side.** `TimelineModel` knows three layer kinds (`MEDIA`, `NULL`, `CAMERA`) and the operations `addNull`,
+`addCamera`, `setParent` / `possibleParents` / `hasChildren`, `setThreeD`, `setVisible`, `setShutter`, `setBezier`;
+`duplicate` of a Null or camera puts the copy on another lane at the same time. Pure helpers: `LayerTools` (names,
+link list, curve editor target), `TileRules` (which tiles exist per layer kind), `BezierPad` (geometry of the
+curve pad), `BlurQuality`, `EncoderMath` (see below). Views only draw: `TilePanel`, `BezierView`, `TimelineView`
+(vertical lane scrolling; a mostly vertical drag over a layer that was not selected scrolls the lanes, select first
+to drag a layer to another lane).
+
+**Export check.** Many phone encoders accept only sizes in steps of 16 (1080 → 1088). `EncoderMath.check` asks the
+encoder for the size as given, turned on its side, and rounded up to the encoder's steps; New Project shows
+"works in steps" instead of the old false warning. Settings → Copy device report lists every encoder's answer.
+
+**How this was checked** (none of it needs a phone): 43 native layer-maths tests; 68 + 39 pixel checks on real OpenGL ES
+(Mesa software renderer); 180 JUnit tests; Kotlin ↔ C++ comparison of 1210 sampled values from a model serialised by
+Kotlin and parsed by the C++ engine (largest difference 5e-8); mutation checks (deliberately broken code must make a test
+fail; the few survivors are equivalent code paths: the guard `findClip(0)`, a camera as parent that the parser
+already refuses, the redundant lens clamp in `cameraAt`); an independent read-through of the new UI code; resource,
+JNI and layout checks. **Not verified**: real touch feel, speed of Motion Blur on a real GPU, everything that needs a phone.

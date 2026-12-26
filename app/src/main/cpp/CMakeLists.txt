@@ -15,6 +15,7 @@ add_library(vyra_engine SHARED
     render/texture_store.cpp
     render/clip_renderer.cpp
     render/compositor.cpp
+    render/layer_math.cpp
     render/presenter.cpp
     timeline/timeline.cpp
     engine/engine.cpp

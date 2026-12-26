@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What can be done with the selected layer. Every tile does something real; tiles that cannot apply right now are dimmed. -->
+<!-- What can be done with the selected layer: three rows of tiles. Every tile does something real. A tile that cannot
+     apply right now is dimmed (and says why when tapped); a tile that does not exist for this kind of layer (opacity
+     of a Null object, ...) is hidden. Link, 3D layer and Motion blur light up while they are on. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/panelTiles"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:paddingStart="8dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="8dp"
-    android:paddingBottom="6dp">
+    android:paddingStart="6dp"
+    android:paddingTop="3dp"
+    android:paddingEnd="6dp"
+    android:paddingBottom="3dp">
 
     <LinearLayout
+        android:id="@+id/tileRow1"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -21,12 +24,12 @@
             style="@style/Widget.Vyra.Tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_margin="4dp"
+            android:layout_margin="3dp"
             android:layout_weight="1">
 
             <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:duplicateParentState="true"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_split"
@@ -35,12 +38,13 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="2dp"
                 android:duplicateParentState="true"
                 android:fontFamily="sans-serif-medium"
+                android:lines="1"
                 android:text="@string/tile_split"
                 android:textColor="@color/tile_text"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -48,12 +52,12 @@
             style="@style/Widget.Vyra.Tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_margin="4dp"
+            android:layout_margin="3dp"
             android:layout_weight="1">
 
             <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:duplicateParentState="true"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_trim_start"
@@ -62,12 +66,13 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="2dp"
                 android:duplicateParentState="true"
                 android:fontFamily="sans-serif-medium"
+                android:lines="1"
                 android:text="@string/tile_trim_start"
                 android:textColor="@color/tile_text"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -75,12 +80,12 @@
             style="@style/Widget.Vyra.Tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_margin="4dp"
+            android:layout_margin="3dp"
             android:layout_weight="1">
 
             <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:duplicateParentState="true"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_trim_end"
@@ -89,17 +94,18 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="2dp"
                 android:duplicateParentState="true"
                 android:fontFamily="sans-serif-medium"
+                android:lines="1"
                 android:text="@string/tile_trim_end"
                 android:textColor="@color/tile_text"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
-
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/tileRow2"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -110,12 +116,12 @@
             style="@style/Widget.Vyra.Tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_margin="4dp"
+            android:layout_margin="3dp"
             android:layout_weight="1">
 
             <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:duplicateParentState="true"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_transform"
@@ -124,12 +130,13 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="2dp"
                 android:duplicateParentState="true"
                 android:fontFamily="sans-serif-medium"
+                android:lines="1"
                 android:text="@string/tile_transform"
                 android:textColor="@color/tile_text"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -137,12 +144,12 @@
             style="@style/Widget.Vyra.Tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_margin="4dp"
+            android:layout_margin="3dp"
             android:layout_weight="1">
 
             <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:duplicateParentState="true"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_opacity"
@@ -151,12 +158,13 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="2dp"
                 android:duplicateParentState="true"
                 android:fontFamily="sans-serif-medium"
+                android:lines="1"
                 android:text="@string/tile_opacity"
                 android:textColor="@color/tile_text"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -164,12 +172,12 @@
             style="@style/Widget.Vyra.Tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_margin="4dp"
+            android:layout_margin="3dp"
             android:layout_weight="1">
 
             <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:duplicateParentState="true"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_properties"
@@ -178,13 +186,105 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="2dp"
                 android:duplicateParentState="true"
                 android:fontFamily="sans-serif-medium"
+                android:lines="1"
                 android:text="@string/tile_properties"
                 android:textColor="@color/tile_text"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/tileRow3"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/tileLink"
+            style="@style/Widget.Vyra.Tile"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_link"
+                android:tint="@color/tile_icon" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:duplicateParentState="true"
+                android:fontFamily="sans-serif-medium"
+                android:lines="1"
+                android:text="@string/tile_link"
+                android:textColor="@color/tile_text"
+                android:textSize="11sp" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/tile3d"
+            style="@style/Widget.Vyra.Tile"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_cube"
+                android:tint="@color/tile_icon" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:duplicateParentState="true"
+                android:fontFamily="sans-serif-medium"
+                android:lines="1"
+                android:text="@string/tile_3d"
+                android:textColor="@color/tile_text"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tileBlur"
+            style="@style/Widget.Vyra.Tile"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_blur"
+                android:tint="@color/tile_icon" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:duplicateParentState="true"
+                android:fontFamily="sans-serif-medium"
+                android:lines="1"
+                android:text="@string/tile_blur"
+                android:textColor="@color/tile_text"
+                android:textSize="11sp" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

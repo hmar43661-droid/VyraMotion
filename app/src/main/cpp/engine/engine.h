@@ -54,6 +54,12 @@ public:
     void seek(int64_t frame);
     void stepFrames(int64_t delta);
     void requestRedraw();
+    // Upper limits of motion blur samples per layer while playing and while paused (1 = blur off, max 32).
+    // Fewer samples while playing keeps the preview smooth on weaker GPUs.
+    void setBlurQuality(int playingSamples, int stillSamples);
+
+    // The Null object to mark in the preview (the selected one); 0 = none. Preview only.
+    void setGuideClip(int clipId);
 
     // Replaces the whole editing model (media list + clips). Thread-safe; the render thread picks
     // the new timeline up before its next frame.
@@ -68,7 +74,7 @@ public:
 private:
     void threadMain();
     void renderFrame(int64_t frame, int fpsNum, int fpsDen, int64_t durationFrames,
-                     const Timeline* timeline);
+                     const Timeline* timeline, bool playing);
     void updateFpsMeter(int64_t nowNs);
     static int64_t nowNs();
 
@@ -91,6 +97,9 @@ private:
 
     std::atomic<int> m_renderFpsX100{0};
     std::atomic<bool> m_failed{false};
+    std::atomic<int> m_blurPlayingSamples{12};
+    std::atomic<int> m_blurStillSamples{32};
+    std::atomic<int> m_guideClipId{0};
 
     // ---- render thread only ----
     EglContext m_egl;
